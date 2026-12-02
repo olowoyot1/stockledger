@@ -87,3 +87,68 @@ create trigger dc_audit_logs_no_mutate before update or delete on public.dc_audi
 drop trigger if exists dc_audit_logs_no_truncate on public.dc_audit_logs;
 create trigger dc_audit_logs_no_truncate before truncate on public.dc_audit_logs
   for each statement execute function public.dc_audit_logs_immutable();
+
+
+-- ---------------------------------------------------------------------------
+-- Distributed authentication rate limits (atomic across Vercel instances).
+-- Apply this migration before relying on cross-instance throttling.
+-- API hashes usernames/IPs before sending keys; raw identifiers are not stored.
+-- ---------------------------------------------------------------------------
+create table if not exists public.dc_rate_limits (
+  rate_key text primary key,
+  hits integer not null default 0 check (hits >= 0),
+  window_started_at timestamptz not null
+);
+alter table public.dc_rate_limits enable row level security;
+revoke all on public.dc_rate_limits from anon, authenticated;
+
+create or replace function public.dc_rate_limit(
+  p_key text,
+  p_window_seconds integer,
+  p_increment boolean default false,
+  p_reset boolean default false
+) returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_hits integer;
+  v_now timestamptz := clock_timestamp();
+begin
+  if p_key is null or length(p_key) <> 64 or p_window_seconds < 1 or p_window_seconds > 86400 then
+    raise exception 'invalid rate-limit arguments';
+  end if;
+
+  if p_reset then
+    delete from public.dc_rate_limits where rate_key = p_key;
+    return 0;
+  end if;
+
+  if p_increment then
+    insert into public.dc_rate_limits(rate_key, hits, window_started_at)
+    values (p_key, 1, v_now)
+    on conflict (rate_key) do update
+      set hits = case
+        when public.dc_rate_limits.window_started_at <= v_now - make_interval(secs => p_window_seconds) then 1
+        else public.dc_rate_limits.hits + 1
+      end,
+      window_started_at = case
+        when public.dc_rate_limits.window_started_at <= v_now - make_interval(secs => p_window_seconds) then v_now
+        else public.dc_rate_limits.window_started_at
+      end
+    returning hits into v_hits;
+    return v_hits;
+  end if;
+
+  select case
+    when window_started_at > v_now - make_interval(secs => p_window_seconds) then hits
+    else 0
+  end into v_hits
+  from public.dc_rate_limits where rate_key = p_key;
+  return coalesce(v_hits, 0);
+end;
+$$;
+
+revoke all on function public.dc_rate_limit(text, integer, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.dc_rate_limit(text, integer, boolean, boolean) to service_role;
