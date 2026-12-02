@@ -18,5 +18,6 @@ jobs:
       - run: node --check app.js
       - run: node --check api/cloud.js
       - run: node --check api/paystack-webhook.js
+      - run: node --check api/backup-cron.js
       - run: node --check finance.js
       - run: node --check billing.js
