@@ -1060,6 +1060,18 @@
     return true;
   }
 
+  function reverseCreditSale(productId, saleId, baseQty, total) {
+    const date=today(), day=days[date];
+    const row=day?.rows?.find(x=>String(x.id)===String(productId));
+    if(!row) return false;
+    row.transactions=(row.transactions||[]).filter(x=>String(x.id)!==String(saleId));
+    row.salesTotal=Math.max(0,num(row.salesTotal)-num(total));
+    row.closing=Math.min(num(row.opening)+num(row.added)+num(row.transferIn)+num(row.adjustmentIn),num(row.closing)+num(baseQty));
+    days={...days,[date]:{...day,updatedAt:new Date().toISOString()}};
+    dirty.d=true; schedule(); document.dispatchEvent(new CustomEvent('sl:dayPersisted',{detail:{date,branchId:activeBranchId}}));
+    return true;
+  }
+
   function updateProductCost(productId, costPrice) {
     if (!guard()) return false;
     const p=products.find(x=>String(x.id)===String(productId));
@@ -1201,7 +1213,7 @@
   }
 
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, updateProductCost, recordCreditSale, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, updateProductCost, recordCreditSale, reverseCreditSale, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);
