@@ -83,8 +83,11 @@
     $('purchaseSupplier').innerHTML = supplierOptions; $('supplierPayee').innerHTML = supplierOptions;
     $('supplierList').innerHTML = list.length ? '<div class="table-wrap"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Balance</th></tr></thead><tbody>' +
       list.map(s => {
-        const due = Math.max(0, inBranch(purchases()).filter(p => p.supplierId === s.id && p.status === 'unpaid').reduce((n,p) => n + Number(p.amount || 0), 0) - inBranch(supplierPayments()).filter(p => p.supplierId === s.id).reduce((n,p) => n + Number(p.amount || 0), 0));
-        return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.phone || '') + '</td><td>' + money(due) + '</td></tr>';
+        const dueBy={};
+        inBranch(purchases()).filter(p=>p.supplierId===s.id && p.status==='unpaid').forEach(p=>{const cur=p.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)+Number(p.amount||0);});
+        inBranch(supplierPayments()).filter(p=>p.supplierId===s.id).forEach(p=>{const cur=p.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)-Number(p.amount||0);});
+        const dueText=Object.entries(dueBy).filter(([,v])=>v>0.005).map(([cur,v])=>money(v,cur)).join(' · ') || money(0);
+        return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.phone || '') + '</td><td>' + dueText + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="muted">No suppliers added yet.</p>';
   }
   function renderProductOptions() {
@@ -187,7 +190,7 @@
     $('finPurchases').textContent = money(ps.reduce((n,x)=>n+Number(x.amount||0),0));
     $('finExpenses').textContent = money(es.reduce((n,x)=>n+Number(x.amount||0),0));
     $('finCashNet').textContent = money(cs.reduce((n,x)=>n+(x.direction==='in'?1:-1)*Number(x.amount||0),0));
-    $('finPayables').textContent = money(Math.max(0, inBranch(purchases()).filter(x=>x.status==='unpaid').reduce((n,x)=>n+Number(x.amount||0),0)-inBranch(supplierPayments()).reduce((n,x)=>n+Number(x.amount||0),0)));
+    $('finPayables').textContent = money(Math.max(0, inBranch(purchases()).filter(x=>x.status==='unpaid' && (x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)-inBranch(supplierPayments()).filter(x=>(x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)));
   }
   function render() {
     if (!$('finance') || !SL()) return;
@@ -228,7 +231,7 @@
       e.preventDefault(); if(!guard()) return;
       const supplier=suppliers().find(s=>s.id===$('supplierPayee').value), amount=Number($('supplierPaymentAmount').value);
       if(!supplier || !(amount>0)) return notify('Choose a supplier and enter a payment amount.');
-      const due=Math.max(0,inBranch(purchases()).filter(p=>p.supplierId===supplier.id && p.status==='unpaid').reduce((n,p)=>n+Number(p.amount||0),0)-inBranch(supplierPayments()).filter(p=>p.supplierId===supplier.id).reduce((n,p)=>n+Number(p.amount||0),0));
+      const due=Math.max(0,inBranch(purchases()).filter(p=>p.supplierId===supplier.id && p.status==='unpaid' && (p.currency||'NGN')==='NGN').reduce((n,p)=>n+Number(p.amount||0),0)-inBranch(supplierPayments()).filter(p=>p.supplierId===supplier.id && (p.currency||'NGN')==='NGN').reduce((n,p)=>n+Number(p.amount||0),0));
       if(amount>due+0.01) return notify('Payment exceeds this supplier’s outstanding balance of '+money(due)+'.');
       const stamp=now(), method=$('supplierPaymentMethod').value, record={id:id('SPAY'),kind:'supplierPayment',date:dateVal('supplierPaymentDate'),branchId:activeBranch(),supplierId:supplier.id,name:supplier.name,amount,currency:'NGN',paymentMethod:method,reference:$('supplierPaymentRef').value.trim(),status:'paid',createdAt:stamp,updatedAt:stamp};
       const all=supplierPayments(); all.push(record); write(keys().supplierPayments,all);
