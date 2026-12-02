@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 
-module.exports.config = { api: { bodyParser: false } };
+// Vercel must not parse the body: Paystack signs the exact raw request bytes.
 
 function rawBody(req) {
   return new Promise((resolve, reject) => {
@@ -58,3 +58,4 @@ module.exports = async function paystackWebhook(req, res) {
     return res.status(500).json({ error: 'Webhook processing failed.' });
   }
 };
+module.exports.config = { api: { bodyParser: false } };
