@@ -1040,6 +1040,33 @@
     setTimeout(cloudPull, 250);
   }
 
+  function consumeBatchStock(productId, qty, branchId, date, currentStock) {
+    const all=read(KEYS.batches,[]), relevant=all.filter(b=>String(b.productId)===String(productId)&&(b.branchId||'MAIN')===branchId);
+    if(!relevant.length) return [];
+    const batchQty=relevant.reduce((n,b)=>n+Math.max(0,num(b.remainingBaseQty ?? b.baseQty)),0);
+    const untracked=Math.max(0,currentStock-batchQty);
+    const usable=relevant.filter(b=>!b.expiryDate||b.expiryDate>=date).sort((a,b)=>{
+      const ea=a.expiryDate||'9999-12-31', eb=b.expiryDate||'9999-12-31';
+      return ea.localeCompare(eb)||String(a.date||'').localeCompare(String(b.date||''));
+    });
+    const usableQty=usable.reduce((n,b)=>n+Math.max(0,num(b.remainingBaseQty ?? b.baseQty)),0);
+    if(qty>untracked+usableQty+0.000001) throw new Error('Not enough unexpired batch stock. Check the expiry register before selling.');
+    let remaining=Math.max(0,qty-untracked); const allocations=[];
+    for(const b of usable){
+      if(remaining<=0) break;
+      const available=Math.max(0,num(b.remainingBaseQty ?? b.baseQty)), take=Math.min(available,remaining);
+      if(take>0){b.remainingBaseQty=available-take;allocations.push({batchId:b.id,qty:take});remaining-=take;}
+    }
+    if(allocations.length&&!write(KEYS.batches,all)) throw new Error('Could not update batch quantities. Check device storage.');
+    return allocations;
+  }
+  function restoreBatchStock(allocations) {
+    if(!Array.isArray(allocations)||!allocations.length) return;
+    const all=read(KEYS.batches,[]);
+    allocations.forEach(a=>{const b=all.find(x=>String(x.id)===String(a.batchId));if(b)b.remainingBaseQty=Math.min(num(b.baseQty),num(b.remainingBaseQty ?? b.baseQty)+num(a.qty));});
+    write(KEYS.batches,all);
+  }
+
   function recordCreditSale(productId, baseQty, total, saleId) {
     if (!guard()) return false;
     const p=products.find(x=>String(x.id)===String(productId)), qty=num(baseQty), amount=num(total);
@@ -1053,21 +1080,24 @@
       nextRows.push(row);
     }
     const available=calc(row).closing;
-    if(available<qty) throw new Error('Not enough closing stock for this credit sale.');
+    if(available<qty) throw new Error('Not enough closing stock for this sale.');
+    const transactionId=String(saleId||uid('CR')), batchAllocations=consumeBatchStock(productId,qty,activeBranchId,date,available);
     row.closing=available-qty;
     row.salesTotal=num(row.salesTotal)+amount;
-    row.transactions=[...(Array.isArray(row.transactions)?row.transactions:[]),{id:String(saleId||uid('CR')),baseQty:qty}];
+    row.transactions=[...(Array.isArray(row.transactions)?row.transactions:[]),{id:transactionId,baseQty:qty,batchAllocations}];
     days={...days,[date]:{...current,date,updatedAt:new Date().toISOString(),rows:nextRows}};
     dirty.d=true; schedule();
     document.dispatchEvent(new CustomEvent('sl:dayPersisted',{detail:{date,branchId:activeBranchId}}));
     if(curDate()===date) sales();
-    return true;
+    return batchAllocations;
   }
 
   function reverseCreditSale(productId, saleId, baseQty, total) {
     const date=today(), day=days[date];
     const row=day?.rows?.find(x=>String(x.id)===String(productId));
     if(!row) return false;
+    const transaction=(row.transactions||[]).find(x=>String(x.id)===String(saleId));
+    if(transaction?.batchAllocations) restoreBatchStock(transaction.batchAllocations);
     row.transactions=(row.transactions||[]).filter(x=>String(x.id)!==String(saleId));
     row.salesTotal=Math.max(0,num(row.salesTotal)-num(total));
     row.closing=Math.min(num(row.opening)+num(row.added)+num(row.transferIn)+num(row.adjustmentIn),num(row.closing)+num(baseQty));
