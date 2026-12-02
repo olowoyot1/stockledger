@@ -117,11 +117,18 @@
     $('purchaseProduct').innerHTML = options; $('transferProduct').innerHTML = options; $('countProduct').innerHTML = options;
     updateUnits(); updateTransferUnits(); updateCountUnit();
   }
+  function updatePurchaseUnitCostSuggestion() {
+    if ($('purchaseUnitCost').dataset.manual === 'true') return;
+    const p = products().find(x => String(x.id) === String($('purchaseProduct').value));
+    const factor = Number($('purchaseUnit').selectedOptions[0]?.dataset.factor || 1);
+    $('purchaseUnitCost').value = String(Number(p?.costPrice || 0) * factor);
+  }
   function updateUnits() {
     const p = products().find(x => String(x.id) === String($('purchaseProduct').value));
     const units = Array.isArray(p?.units) && p.units.length ? p.units : [{name:p?.baseUnit || 'Piece',factor:1}];
     $('purchaseUnit').innerHTML = units.map(u => '<option value="' + esc(u.name) + '" data-factor="' + Number(u.factor || 1) + '">' + esc(u.name) + ' (' + Number(u.factor || 1) + ' ' + esc(p?.baseUnit || 'base units') + ')</option>').join('');
-    if (p && Number(p.costPrice) > 0) $('purchaseUnitCost').value = p.costPrice;
+    $('purchaseUnitCost').dataset.manual = 'false';
+    updatePurchaseUnitCostSuggestion();
   }
   function updateTransferUnits() {
     const p = products().find(x => String(x.id) === String($('transferProduct').value));
@@ -431,6 +438,8 @@
       e.target.reset(); $('supplierPaymentDate').value=SL().today(); render(); notify('Supplier payment recorded and payable reduced.');
     });
     $('purchaseProduct').addEventListener('change', updateUnits);
+    $('purchaseUnit').addEventListener('change', updatePurchaseUnitCostSuggestion);
+    $('purchaseUnitCost').addEventListener('input', () => { $('purchaseUnitCost').dataset.manual = 'true'; });
     $('transferProduct').addEventListener('change', updateTransferUnits);
     $('countProduct').addEventListener('change', updateCountUnit);
     $('purchaseForm').addEventListener('submit', e => {
