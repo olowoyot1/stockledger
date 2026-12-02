@@ -563,6 +563,15 @@
     'err.NETWORK': 'We no fit reach the server. Check your network.'
   };
 
+  const billingErrors = {
+    'err.BILLING_NOT_CONFIGURED': 'Online payments are not configured yet. Contact support.',
+    'err.BILLING_EMAIL_REQUIRED': 'Use an email address as your account login before paying online.',
+    'err.PAYMENT_INIT_FAILED': 'Could not start payment. Please try again.',
+    'err.PAYMENT_NOT_VERIFIED': 'Payment could not be verified yet. Keep your receipt and try again.'
+  };
+  Object.assign(en, billingErrors);
+  [ig, yo, ha, pcm].forEach(dict => Object.assign(dict, billingErrors));
+
   const DICT = { en, ig, yo, ha, pcm };
   const STORAGE_KEY = 'sl_lang'; // deliberately not matched by the dc_/delite_ purge: language survives logout
   let lang = 'en';
