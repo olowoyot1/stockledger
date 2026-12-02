@@ -800,7 +800,8 @@ async function handler(req, res) {
         const newPos=nextPos.filter(x=>!oldPos.some(o=>String(o.id)===String(x.id)));
         const newCash=nextCash.filter(x=>!oldCash.some(o=>String(o.id)===String(x.id)));
         const validPosAppend=appendOnly(oldPos,nextPos)&&appendOnly(oldCash,nextCash)&&newCash.length===newPos.length&&
-          newPos.every(s=>s.status==='paid'&&Number(s.amount)>0&&s.branchId&&s.date&&
+          newPos.every(s=>s.status==='paid'&&Number(s.amount)>0&&s.branchId&&s.date&&s.receiptNumber&&Array.isArray(s.lines)&&s.lines.length>0&&
+            Math.abs(s.lines.reduce((n,l)=>n+Number(l.total||0),0)-Number(s.amount))<0.01&&
             newCash.filter(x=>x.sourceId===s.id&&x.direction==='in'&&Math.abs(Number(x.amount)-Number(s.amount))<0.01&&
               x.branchId===s.branchId&&x.date===s.date&&(x.currency||'NGN')===(s.currency||'NGN')&&
               x.paymentMethod===s.paymentMethod&&x.reference===s.receiptNumber).length===1);
