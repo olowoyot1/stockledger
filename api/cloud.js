@@ -198,6 +198,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (r.baseQty !== undefined) out.baseQty = amount(r.baseQty);
   if (r.unitCost !== undefined) out.unitCost = amount(r.unitCost);
   if (r.paymentMethod) out.paymentMethod = text(r.paymentMethod, 40);
+  if (r.sourceId) out.sourceId = text(r.sourceId, 80);
   if (r.category) out.category = text(r.category, 80);
   if (r.dueDate && isDate(r.dueDate)) out.dueDate = r.dueDate;
   if (Array.isArray(r.lines)) out.lines = list(r.lines, l => isObj(l) ? {
