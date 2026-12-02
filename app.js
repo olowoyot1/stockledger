@@ -1051,12 +1051,13 @@
     });
     const usableQty=usable.reduce((n,b)=>n+Math.max(0,num(b.remainingBaseQty ?? b.baseQty)),0);
     if(qty>untracked+usableQty+0.000001) throw new Error('Not enough unexpired batch stock. Check the expiry register before selling.');
-    let remaining=Math.max(0,qty-untracked); const allocations=[];
+    let remaining=qty; const allocations=[];
     for(const b of usable){
       if(remaining<=0) break;
       const available=Math.max(0,num(b.remainingBaseQty ?? b.baseQty)), take=Math.min(available,remaining);
       if(take>0){b.remainingBaseQty=available-take;allocations.push({batchId:b.id,qty:take});remaining-=take;}
     }
+    if(remaining>untracked+0.000001) throw new Error('Not enough unexpired batch stock. Check the expiry register before selling.');
     if(allocations.length&&!write(KEYS.batches,all)) throw new Error('Could not update batch quantities. Check device storage.');
     return allocations;
   }
