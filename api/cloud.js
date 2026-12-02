@@ -526,6 +526,13 @@ async function handler(req, res) {
       const row = (await sb(stateUrl + '&select=id,data,updated_at'))[0];
       const remote = row ? cleanState(row.data) : null;
       if (remote?.resetAt && incoming.resetAt !== remote.resetAt) return fail(res, 409, 'RESET', 'This business data was reset on another device. Reloading.');
+      // Clients send the revision returned by their last pull/push. Reject stale
+      // snapshots before merging so an offline device cannot silently overwrite
+      // a newer shared record. Older clients that omit the field remain compatible.
+      if (row && Object.prototype.hasOwnProperty.call(body, 'baseUpdatedAt') &&
+          String(body.baseUpdatedAt || '') !== String(row.updated_at || '')) {
+        return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
+      }
       if (role === 'staff') {
         const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments'];
         const current = remote || emptyState();
