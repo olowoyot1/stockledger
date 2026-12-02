@@ -232,6 +232,12 @@
       <div class="panel danger-panel">
         <h3 data-i18n="set.dataTitle">Data</h3>
         <p class="muted" data-i18n="set.dataHelp">Entries save instantly.</p>
+        <div class="btn-group">
+          <button id="exportBackupBtn" class="btn btn-light" type="button">Download full JSON backup</button>
+          <button id="importBackupBtn" class="btn btn-light" type="button">Restore / merge JSON backup</button>
+          <input id="backupFile" class="sr-only" type="file" accept="application/json,.json">
+        </div>
+        <p class="muted">A backup includes products, daily reports, debtors, credit sales and payments. Restore merges records; it does not erase current data.</p>
         <button id="resetDataBtn" class="btn btn-danger" type="button" data-i18n="set.reset">Reset App Data</button>
       </div>
     </section>
