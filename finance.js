@@ -20,7 +20,44 @@
   const transfers = () => records(keys().transfers);
   const adjustments = () => records(keys().adjustments);
   const batches = () => records(keys().batches);
+  const accounts = () => records(keys().accounts);
+  const journals = () => records(keys().journals);
+  const supplierPayments = () => records(keys().supplierPayments);
   const products = () => records(keys().products);
+  const DEFAULT_ACCOUNTS = [
+    ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],
+    ['1200','Inventory','asset','debit'],['2000','Accounts Payable','liability','credit'],['3000',"Owner's Equity",'equity','credit'],
+    ['4000','Sales Revenue','income','credit'],['4900','Inventory Gain','income','credit'],['5000','Cost of Goods Sold','expense','debit'],
+    ['5100','Stock Loss','expense','debit'],['6000','Rent Expense','expense','debit'],['6010','Electricity Expense','expense','debit'],
+    ['6020','Transport Expense','expense','debit'],['6030','Fuel Expense','expense','debit'],['6040','Wages Expense','expense','debit'],
+    ['6050','Repairs Expense','expense','debit'],['6060','Packaging Expense','expense','debit'],['6070','Marketing Expense','expense','debit'],
+    ['6080','Bank Charges','expense','debit'],['6090','Other Expense','expense','debit']
+  ];
+  function ensureAccounts() {
+    const current=accounts(), byCode=new Set(current.map(a=>String(a.code)));
+    let changed=false;
+    DEFAULT_ACCOUNTS.forEach(([code,name,type,normal]) => { if(!byCode.has(code)) { current.push({id:'A'+code,code,name,type,normalBalance:normal,active:true,system:true}); changed=true; } });
+    if(changed || !current.length) write(keys().accounts,current);
+  }
+  const accountByCode = code => accounts().find(a=>String(a.code)===String(code));
+  const cashCode = method => /bank|pos/i.test(String(method||'')) ? '1010' : '1000';
+  const expenseCode = category => ({Rent:'6000',Electricity:'6010',Transport:'6020',Fuel:'6030',Wages:'6040',Repairs:'6050',Packaging:'6060',Marketing:'6070','Bank charges':'6080'})[category] || '6090';
+  const journalLine = (code,debit,credit,currency='NGN') => { const a=accountByCode(code); return {accountId:a?.id||'A'+code,accountCode:code,accountName:a?.name||code,debit:Number(debit||0),credit:Number(credit||0),currency}; };
+  function upsertJournal(entry) {
+    const all=journals(), index=all.findIndex(x=>x.id===entry.id);
+    const old=index>=0?all[index]:null;
+    const comparable=x=>JSON.stringify({date:x.date,description:x.description,lines:x.lines,status:x.status});
+    if(old && comparable(old)===comparable(entry)) return false;
+    entry.updatedAt=now(); entry.createdAt=old?.createdAt||entry.createdAt||now();
+    if(index>=0) all[index]=entry; else all.push(entry);
+    write(keys().journals,all); return true;
+  }
+  function postJournal(idValue,date,description,source,sourceId,branchId,lines) {
+    const sums={};
+    lines.forEach(l=>{const c=l.currency||'NGN';sums[c] ||= {d:0,c:0};sums[c].d+=Number(l.debit||0);sums[c].c+=Number(l.credit||0);});
+    if(lines.length<2 || Object.values(sums).some(s=>Math.round(s.d*100)!==Math.round(s.c*100))) throw new Error('Journal entry is not balanced.');
+    return upsertJournal({id:idValue,date,description,source,sourceId,branchId,status:'posted',lines,createdAt:now(),updatedAt:now()});
+  }
   const activeBranch = () => SL().activeBranchId();
   const branchRecords = () => records(keys().branches);
   const inBranch = (rows, branch = activeBranch()) => rows.filter(x => x.branchId ? x.branchId === branch : branch === 'MAIN');
