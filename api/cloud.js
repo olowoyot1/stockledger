@@ -187,7 +187,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (!isObj(r) || !text(r.id, 80)) return null;
   const out = { id: text(r.id, 80), kind, date: isDate(r.date) ? r.date : '',
     name: text(r.name, 160), reference: text(r.reference, 100), receiptNumber: text(r.receiptNumber, 100), notes: text(r.notes, 500),
-    amount: amount(r.amount), subtotal: amount(r.subtotal), inventoryAmount: amount(r.inventoryAmount), taxAmount: amount(r.taxAmount), taxRate: Math.max(0,Math.min(100,amount(r.taxRate))), remainingBaseQty: amount(r.remainingBaseQty), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
+    amount: amount(r.amount), subtotal: amount(r.subtotal), inventoryAmount: amount(r.inventoryAmount), taxAmount: amount(r.taxAmount), taxRate: Math.max(0,Math.min(100,amount(r.taxRate))), remainingBaseQty: (r.remainingBaseQty === undefined && kind === 'batch') ? amount(r.baseQty) : amount(r.remainingBaseQty), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
     status: ['draft','posted','void','paid','unpaid','matched','pending'].includes(r.status) ? r.status : 'posted',
     createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) };
   if (r.supplierId) out.supplierId = text(r.supplierId, 80);
@@ -791,7 +791,7 @@ async function handler(req, res) {
         return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
       }
       if (role === 'staff') {
-        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'branches', 'stockTransfers', 'stockAdjustments', 'batches', 'accounts', 'journalEntries', 'supplierPayments', 'bankReconciliations'];
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'branches', 'stockTransfers', 'stockAdjustments', 'accounts', 'journalEntries', 'supplierPayments', 'bankReconciliations'];
         const current = remote || emptyState();
         const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
         const appendOnly = (oldRows, nextRows) => {
@@ -801,7 +801,33 @@ async function handler(req, res) {
         const oldPos=current.posSales||[], nextPos=incoming.posSales||[], oldCash=current.cashEntries||[], nextCash=incoming.cashEntries||[];
         const newPos=nextPos.filter(x=>!oldPos.some(o=>String(o.id)===String(x.id)));
         const newCash=nextCash.filter(x=>!oldCash.some(o=>String(o.id)===String(x.id)));
-        const validPosAppend=appendOnly(oldPos,nextPos)&&appendOnly(oldCash,nextCash)&&newCash.length===newPos.length&&
+        const oldBatches=current.batches||[], nextBatches=incoming.batches||[];
+        const oldBatchMap=new Map(oldBatches.map(x=>[String(x.id),x])), nextBatchMap=new Map(nextBatches.map(x=>[String(x.id),x]));
+        const expectedBatchUse=new Map();
+        newPos.forEach(s=>(s.lines||[]).forEach(line=>(line.batchAllocations||[]).forEach(a=>{
+          expectedBatchUse.set(String(a.batchId),(expectedBatchUse.get(String(a.batchId))||0)+Number(a.qty||0));
+        })));
+        const actualBatchUse=new Map();
+        const validBatchRows=oldBatchMap.size===oldBatches.length&&nextBatchMap.size===nextBatches.length&&oldBatches.length===nextBatches.length&&
+          oldBatches.every(oldBatch=>{
+            const next=nextBatchMap.get(String(oldBatch.id)); if(!next) return false;
+            const oldQty=Number(oldBatch.remainingBaseQty??oldBatch.baseQty??0), nextQty=Number(next.remainingBaseQty??next.baseQty??0), delta=oldQty-nextQty;
+            const strip=x=>{const y={...x};delete y.remainingBaseQty;return y;};
+            if(JSON.stringify(strip(oldBatch))!==JSON.stringify(strip(next))||delta < -0.000001) return false;
+            if(delta>0.000001) actualBatchUse.set(String(oldBatch.id),delta);
+            return true;
+          });
+        const validBatchLinks=newPos.every(s=>(s.lines||[]).every(line=>{
+          const allocations=line.batchAllocations||[], used=allocations.reduce((n,a)=>n+Number(a.qty||0),0);
+          return used<=Number(line.baseQty||line.qty||0)+0.000001&&allocations.every(a=>{
+            const batch=oldBatchMap.get(String(a.batchId));
+            return batch&&String(batch.productId)===String(line.productId)&&(batch.branchId||'MAIN')===s.branchId&&
+              (!batch.expiryDate||batch.expiryDate>=s.date)&&Number(a.qty)>0;
+          });
+        }));
+        const batchKeys=new Set([...expectedBatchUse.keys(),...actualBatchUse.keys()]);
+        const validBatchDepletion=validBatchRows&&validBatchLinks&&[...batchKeys].every(k=>Math.abs((expectedBatchUse.get(k)||0)-(actualBatchUse.get(k)||0))<0.000001);
+        const validPosAppend=appendOnly(oldPos,nextPos)&&appendOnly(oldCash,nextCash)&&newCash.length===newPos.length&&validBatchDepletion&&
           newPos.every(s=>s.status==='paid'&&Number(s.amount)>0&&s.branchId&&s.date&&s.receiptNumber&&Array.isArray(s.lines)&&s.lines.length>0&&
             Math.abs(s.lines.reduce((n,l)=>n+Number(l.total||0),0)+Number(s.taxAmount||0)-Number(s.amount))<0.01&&
             newCash.filter(x=>x.sourceId===s.id&&x.direction==='in'&&Math.abs(Number(x.amount)-Number(s.amount))<0.01&&
