@@ -197,11 +197,11 @@
         if(a.type==='expense') { const value=debit-credit; if(a.code==='5000') s.cogs+=value; else s.expenses+=value; }
       });
     });
-    const branchRows=Object.values(consolidated);
-    const totals=branchRows.reduce((s,x)=>({revenue:s.revenue+x.revenue,cogs:s.cogs+x.cogs,expenses:s.expenses+x.expenses}),{revenue:0,cogs:0,expenses:0});
+    const branchRows=Object.values(consolidated), totalsByCurrency={};
+    branchRows.forEach(x=>{const t=totalsByCurrency[x.currency] ||= {revenue:0,cogs:0,expenses:0};t.revenue+=x.revenue;t.cogs+=x.cogs;t.expenses+=x.expenses;});
     $('branchPerformance').innerHTML='<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Currency</th><th>Revenue</th><th>COGS</th><th>Gross profit</th><th>Other expenses</th><th>Net profit</th></tr></thead><tbody>'+
       branchRows.map(x=>'<tr><td>'+esc(branchRecords().find(b=>b.id===x.branchId)?.name||x.branchId)+'</td><td>'+esc(x.currency)+'</td><td>'+money(x.revenue,x.currency)+'</td><td>'+money(x.cogs,x.currency)+'</td><td>'+money(x.revenue-x.cogs,x.currency)+'</td><td>'+money(x.expenses,x.currency)+'</td><td>'+money(x.revenue-x.cogs-x.expenses,x.currency)+'</td></tr>').join('')+
-      '</tbody><tfoot><tr><th colspan="2">Combined totals (mixed currencies not converted)</th><th>'+money(totals.revenue)+'</th><th>'+money(totals.cogs)+'</th><th>'+money(totals.revenue-totals.cogs)+'</th><th>'+money(totals.expenses)+'</th><th>'+money(totals.revenue-totals.cogs-totals.expenses)+'</th></tr></tfoot></table></div>';
+      '</tbody><tfoot>'+Object.entries(totalsByCurrency).map(([cur,t])=>'<tr><th colspan="2">Total '+esc(cur)+'</th><th>'+money(t.revenue,cur)+'</th><th>'+money(t.cogs,cur)+'</th><th>'+money(t.revenue-t.cogs,cur)+'</th><th>'+money(t.expenses,cur)+'</th><th>'+money(t.revenue-t.cogs-t.expenses,cur)+'</th></tr>').join('')+'</tfoot></table></div>';
     const trial={};
     entries.forEach(j=>j.lines.forEach(line=>{
       const key=line.accountId+'|'+(line.currency||'NGN'); trial[key] ||= {accountId:line.accountId,code:line.accountCode,name:line.accountName,currency:line.currency||'NGN',debit:0,credit:0};
