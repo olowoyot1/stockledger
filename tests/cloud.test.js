@@ -127,6 +127,25 @@ test('cleanState retains branch stock transfers, stock counts and expiry batches
   assert.equal(s.batches[0].expiryDate, '2027-06-01');
 });
 
+test('double-entry journals require balanced debit and credit lines', () => {
+  const s = I.cleanState({
+    accounts: [{ id: 'A1000', code: '1000', name: 'Cash', type: 'asset', normalBalance: 'debit' }],
+    journalEntries: [
+      { id: 'J-OK', date: '2026-12-01', description: 'Balanced', branchId: 'MAIN', lines: [
+        { accountId: 'A1000', accountCode: '1000', accountName: 'Cash', debit: 500, credit: 0, currency: 'NGN' },
+        { accountId: 'A4000', accountCode: '4000', accountName: 'Sales', debit: 0, credit: 500, currency: 'NGN' }
+      ] },
+      { id: 'J-BAD', date: '2026-12-01', description: 'Unbalanced', lines: [
+        { accountId: 'A1000', accountCode: '1000', accountName: 'Cash', debit: 500, credit: 0, currency: 'NGN' },
+        { accountId: 'A4000', accountCode: '4000', accountName: 'Sales', debit: 0, credit: 400, currency: 'NGN' }
+      ] }
+    ]
+  });
+  assert.equal(s.accounts.length, 1);
+  assert.equal(s.journalEntries.length, 1);
+  assert.equal(s.journalEntries[0].id, 'J-OK');
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
