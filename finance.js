@@ -166,6 +166,25 @@
     journals().filter(j=>j.source==='dailySales' && j.branchId===branchId && !wanted.has(j.id) && j.status!=='void')
       .forEach(j=>upsertJournal({...j,status:'void'}));
   }
+  function syncCreditJournals() {
+    const branchId=activeBranch(), debtorsList=records(keys().debtors), salesList=records(keys().credit), paymentList=records(keys().payments);
+    debtorsList.filter(d=>(d.branchId||'MAIN')===branchId && Number(d.openingBalance||0)!==0).forEach(d=>{
+      const balance=Number(d.openingBalance||0), abs=Math.abs(balance);
+      const lines=balance>0 ? [journalLine('1100',abs,0,'NGN'),journalLine('3000',0,abs,'NGN')]
+        : [journalLine('3000',abs,0,'NGN'),journalLine('1100',0,abs,'NGN')];
+      postJournal('AR-OPEN-'+d.id,SL().today(),'Opening debtor balance — '+d.name,'openingReceivable',d.id,branchId,lines);
+    });
+    salesList.filter(s=>(s.branchId||'MAIN')===branchId).forEach(s=>{
+      const amount=Number(s.total||0); if(!(amount>0)) return;
+      postJournal('AR-SALE-'+s.id,s.date||SL().today(),'Credit sale — '+(debtorsList.find(d=>d.id===s.debtorId)?.name||'Customer'),'creditSale',s.id,branchId,
+        [journalLine('1100',amount,0,'NGN'),journalLine('1150',0,amount,'NGN')]);
+    });
+    paymentList.filter(p=>(p.branchId||'MAIN')===branchId && Number(p.amount||0)>0).forEach(p=>{
+      const debtor=debtorsList.find(d=>d.id===p.debtorId);
+      postJournal('AR-PAY-'+p.id,p.date||SL().today(),'Customer payment — '+(debtor?.name||'Customer'),'receivablePayment',p.id,branchId,
+        [journalLine(cashCode(p.method),Number(p.amount),0,'NGN'),journalLine('1100',0,Number(p.amount),'NGN')]);
+    });
+  }
   function renderAccounting() {
     $('accountTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead><tbody>'+accounts().map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td></tr>').join('')+'</tbody></table></div>';
     const contra=accounts().filter(a=>a.active && !['1000','1010'].includes(a.code));
@@ -243,7 +262,7 @@
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
     ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm','manualJournalForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
-    if (owner) { ensureAccounts(); syncSalesJournals(); }
+    if (owner) { ensureAccounts(); syncSalesJournals(); syncCreditJournals(); }
     renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
@@ -383,7 +402,8 @@
     render();
   }
   document.addEventListener('sl:ready', bind);
-  document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') syncSalesJournals(); renderAccounting(); });
+  document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') { syncSalesJournals(); syncCreditJournals(); } renderAccounting(); });
+  document.addEventListener('sl:creditPersisted', () => { if (SL()?.account()?.role !== 'staff') syncCreditJournals(); renderAccounting(); });
   document.addEventListener('sl:data', render);
   document.addEventListener('sl:account', render);
   document.addEventListener('sl:branch', render);
