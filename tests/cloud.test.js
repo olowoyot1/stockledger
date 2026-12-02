@@ -374,10 +374,14 @@ test('staff: owner adds, staff signs in, staff is restricted, owner removes', as
     { accountId: 'A4000', accountCode: '4000', accountName: 'Sales', debit: 0, credit: 100, currency: 'NGN' }
   ] }] }, staff.body.token);
   assert.equal(journalBlocked.status, 403);
-  const posBlocked = await call({ action: 'push', posSales: [{ id: 'POS-1', date: '2026-12-01', branchId: 'MAIN', name: 'POS Sale', receiptNumber: 'SL-ABC123', amount: 100, lines: [{ productId: 'P1', description: 'Item', qty: 1, baseQty: 1, unitPrice: 100, total: 100 }] }] }, staff.body.token);
-  assert.equal(posBlocked.status, 403);
-  // Staff can still submit daily operational records without changing master data.
-  const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) } }, staff.body.token);
+  const posSale = { id: 'POS-1', date: '2026-12-01', branchId: 'MAIN', name: 'POS Sale', receiptNumber: 'SL-ABC123', amount: 100, currency: 'NGN', paymentMethod: 'Cash', status: 'paid', lines: [{ productId: 'P1', description: 'Item', qty: 1, baseQty: 1, unitPrice: 100, total: 100 }] };
+  const posCash = { id: 'CASH-POS-1', kind: 'cash', date: '2026-12-01', branchId: 'MAIN', name: 'POS sale SL-ABC123', amount: 100, currency: 'NGN', direction: 'in', paymentMethod: 'Cash', reference: 'SL-ABC123', sourceId: 'POS-1', status: 'paid' };
+  const posAllowed = await call({ action: 'push', posSales: [posSale], cashEntries: [posCash] }, staff.body.token);
+  assert.equal(posAllowed.status, 200);
+  const posEdited = await call({ action: 'push', posSales: [{ ...posSale, amount: 150 }], cashEntries: [posCash] }, staff.body.token);
+  assert.equal(posEdited.status, 403);
+  // Staff can still submit daily operational records while preserving existing POS history.
+  const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) }, posSales: [posSale], cashEntries: [posCash] }, staff.body.token);
   assert.equal(daily.status, 200);
   assert.ok(db.tables.delite_cravings_state[0].data.days['2026-11-30']);
   assert.equal((await call({ action: 'removeUser', userId: 'not-a-uuid' }, owner.token)).status, 400);

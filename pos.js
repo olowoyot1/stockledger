@@ -40,7 +40,7 @@
     const line={id:SL().uid('LINE'),productId:p.id,name:p.name,qty,unit,baseQty:qty*factor,factor,unitPrice,total:qty*unitPrice,currency:currencyOf(p),costPrice:Number(p.costPrice||0)};
     cart.push(line); renderCart(); $('posQty').value='1';
   }
-  function owner(){return ['owner','superadmin'].includes(SL().account()?.role);}
+  function owner(){return ['owner','superadmin','staff'].includes(SL().account()?.role);}
   function renderRecent(){
     const rows=posSales().filter(x=>(x.branchId||'MAIN')===branch()).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,30);
     $('posRecent').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Receipt</th><th>Items</th><th>Amount</th><th>Payment</th></tr></thead><tbody>'+
@@ -55,7 +55,7 @@
     $('posPrintBtn').disabled=false;
   }
   function checkout(){
-    if(!owner()) return SL().toast('POS checkout is currently restricted to business owners.');
+    if(!owner()) return SL().toast('POS sales are not enabled for this account.');
     if(!cart.length) return;
     const t=total(), currency=cart[0].currency;
     if(!(t.total>0)||t.discount>=t.subtotal) return SL().toast('Discount must be less than the sale subtotal.');
