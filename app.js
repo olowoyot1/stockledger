@@ -229,8 +229,9 @@
   function applyTombstones(d, tombs) { Object.entries(tombs).forEach(([date, at]) => { if (d[date] && Date.parse(at) >= dayTime(d[date])) delete d[date]; }); return d; }
 
   function wipeLocal() {
-    products = []; days = {}; deletedProductIds = []; deletedDays = {}; dirty.d = dirty.p = false; ui.edit = null; saveUI();
-    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays ? '{}' : '[]'));
+    products = []; days = {}; deletedProductIds = []; deletedDays = {}; branchDays = { MAIN: {} }; branchDeletedDays = { MAIN: {} }; activeBranchId = 'MAIN'; dirty.d = dirty.p = false; ui.edit = null; saveUI();
+    localStorage.setItem('sl_active_branch_v1', activeBranchId);
+    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches, KEYS.branchDays, KEYS.branchDeletedDays].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays || k === KEYS.branchDays || k === KEYS.branchDeletedDays ? '{}' : '[]'));
   }
 
   async function cloudPull() {
@@ -1006,8 +1007,28 @@
     return true;
   }
 
+  function setActiveBranch(branchId) {
+    const next = String(branchId || '');
+    if (!next || next === activeBranchId) return true;
+    if (!guard()) return false;
+    flush();
+    branchDays[activeBranchId] = days; branchDeletedDays[activeBranchId] = deletedDays;
+    pulling = true;
+    activeBranchId = next;
+    days = branchDays[next] || {}; deletedDays = branchDeletedDays[next] || {};
+    branchDays[next] = days; branchDeletedDays[next] = deletedDays;
+    localStorage.setItem('sl_active_branch_v1', activeBranchId);
+    write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
+    write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
+    pulling = false;
+    ui.edit = null; saveUI(); renderAll();
+    document.dispatchEvent(new CustomEvent('sl:branch', { detail: activeBranchId }));
+    queueSync();
+    return true;
+  }
+
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);
