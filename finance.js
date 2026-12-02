@@ -288,6 +288,12 @@
       const total=qty*unitCost, baseQty=qty*factor, stamp=now(), status=$('purchaseStatus').value;
       const batchNumber=$('purchaseBatchNumber').value.trim(), expiryDate=$('purchaseExpiryDate').value;
       const record={id:id('PUR'),kind:'purchase',date:dateVal('purchaseDate'),branchId:activeBranch(),supplierId:supplier.id,productId:p.id,name:p.name,qty,unit,baseQty,unitCost,amount:total,currency:p.currency||'NGN',status,paymentMethod:$('purchaseMethod').value,reference:$('purchaseRef').value.trim(),batchNumber,expiryDate,createdAt:stamp,updatedAt:stamp,lines:[{productId:p.id,description:p.name,qty,unit,unitCost,total}]};
+      const branchDaysBefore=SL().getBranchDays(activeBranch()), todayRow=branchDaysBefore[SL().today()]?.rows?.find(r=>String(r.id)===String(p.id));
+      const previousDate=Object.keys(branchDaysBefore).filter(d=>d<SL().today() && branchDaysBefore[d]?.rows?.some(r=>String(r.id)===String(p.id))).sort().pop();
+      const previousRow=previousDate ? branchDaysBefore[previousDate].rows.find(r=>String(r.id)===String(p.id)) : null;
+      const stockBefore=todayRow ? Number(todayRow.closing||0) : (previousRow ? Number(previousRow.closing||0) : Number(p.opening||0));
+      const newUnitCost=unitCost/factor, oldUnitCost=Number(p.costPrice||newUnitCost);
+      const weightedCost=(stockBefore+baseQty)>0 ? ((stockBefore*oldUnitCost)+(baseQty*newUnitCost))/(stockBefore+baseQty) : newUnitCost;
       try {
         SL().receiveStock(p.id,baseQty);
         const all=purchases(); all.push(record); write(keys().purchases,all);
@@ -295,7 +301,7 @@
         const payCode=status==='paid'?cashCode(record.paymentMethod):'2000';
         if (total>0) postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),[journalLine('1200',total,0,record.currency),journalLine(payCode,0,total,record.currency)]);
         if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
-        const prod=products(); const target=prod.find(x=>String(x.id)===String(p.id)); if(target) { target.costPrice=unitCost/factor; write(keys().products,prod); }
+        SL().updateProductCost(p.id,weightedCost);
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
       } catch(err) { notify(err.message || 'Could not record purchase.'); }
     });
