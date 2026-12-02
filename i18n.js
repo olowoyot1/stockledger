@@ -114,7 +114,7 @@
     'err.USERNAME_INVALID': 'Login must be 3–100 characters with no spaces.', 'err.PASSWORD_INVALID': 'Password must be 8–128 characters.',
     'err.USERNAME_TAKEN': 'That login is already taken.', 'err.FORBIDDEN': 'You do not have permission to do that.',
     'err.SUBSCRIPTION_ENDED': 'Your trial or subscription has ended. Renew to keep saving changes.', 'err.PAYLOAD_TOO_LARGE': 'Data is too large. Export older reports and try again.',
-    'err.CONFLICT': 'Another device saved at the same time. Please try again.', 'err.RESET': 'Data was reset on another device. Reloading…',
+    'err.CONFLICT': 'Another device saved at the same time. Please try again.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'Data was reset on another device. Reloading…',
     'err.BAD_REQUEST': 'That request was not valid.', 'err.STAFF_LIMIT': 'Staff limit reached.', 'err.SERVER_ERROR': 'Something went wrong on our side. Please try again.',
     'err.NETWORK': 'Could not reach the server. Check your connection.'
   };
@@ -225,7 +225,7 @@
     'err.USERNAME_INVALID': 'Aha nbanye ga-abụ mkpụrụedemede 3–100 na-enweghị oghere.', 'err.PASSWORD_INVALID': 'Paswọọdụ ga-abụ mkpụrụedemede 8–128.',
     'err.USERNAME_TAKEN': 'Onye were aha nbanye ahụ.', 'err.FORBIDDEN': 'Ị nweghị ikike ime nke ahụ.',
     'err.SUBSCRIPTION_ENDED': 'Nnwale gị ma ọ bụ nrịgo gị agwụla. Kwụghachi ka ị nwee ike ichekwa mgbanwe.', 'err.PAYLOAD_TOO_LARGE': 'Data buru oke ibu. Bupụ akụkọ ochie ma nwaa ọzọ.',
-    'err.CONFLICT': 'Ngwaọrụ ọzọ chekwara n’otu oge. Biko nwaa ọzọ.', 'err.RESET': 'Ehichapụla data n’ngwaọrụ ọzọ. Na-emegharị…',
+    'err.CONFLICT': 'Ngwaọrụ ọzọ chekwara n’otu oge. Biko nwaa ọzọ.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'Ehichapụla data n’ngwaọrụ ọzọ. Na-emegharị…',
     'err.BAD_REQUEST': 'Arịrịọ ahụ adịghị mma.', 'err.STAFF_LIMIT': 'Ruola oke ndị ọrụ.', 'err.SERVER_ERROR': 'Nsogbu mere n’akụkụ anyị. Biko nwaa ọzọ.',
     'err.NETWORK': 'Enweghị ike ịkpọtụrụ sava. Lelee njikọ gị.'
   };
@@ -336,7 +336,7 @@
     'err.USERNAME_INVALID': 'Orúkọ ìwọlé gbọ́dọ̀ jẹ́ ọ̀rọ̀ 3–100 láìsí àlàfo.', 'err.PASSWORD_INVALID': 'Ọ̀rọ̀ aṣínà gbọ́dọ̀ jẹ́ ọ̀rọ̀ 8–128.',
     'err.USERNAME_TAKEN': 'Ẹlòmíràn ti lo orúkọ ìwọlé yẹn.', 'err.FORBIDDEN': 'O kò ní àṣẹ láti ṣe bẹ́ẹ̀.',
     'err.SUBSCRIPTION_ENDED': 'Àdánwò tàbí ìforúkọsílẹ̀ rẹ ti parí. Sọ ọ́ di tuntun láti máa fi àyípadà pamọ́.', 'err.PAYLOAD_TOO_LARGE': 'Dátà pọ̀ jù. Gbé àwọn ìròyìn àtijọ́ jáde kí o tún gbìyànjú.',
-    'err.CONFLICT': 'Ẹ̀rọ mìíràn fi pamọ́ ní àkókò kan náà. Jọ̀wọ́ tún gbìyànjú.', 'err.RESET': 'A ti pa dátà rẹ́ lórí ẹ̀rọ mìíràn. Ń tún gbé wá…',
+    'err.CONFLICT': 'Ẹ̀rọ mìíràn fi pamọ́ ní àkókò kan náà. Jọ̀wọ́ tún gbìyànjú.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'A ti pa dátà rẹ́ lórí ẹ̀rọ mìíràn. Ń tún gbé wá…',
     'err.BAD_REQUEST': 'Ìbéèrè yẹn kò tọ́.', 'err.STAFF_LIMIT': 'Ààlà òṣìṣẹ́ ti pé.', 'err.SERVER_ERROR': 'Ìṣòro wà ní ẹ̀gbẹ́ wa. Jọ̀wọ́ tún gbìyànjú.',
     'err.NETWORK': 'Kò lè dé ẹ̀rọ olùpèsè. Ṣàyẹ̀wò ìsopọ̀ rẹ.'
   };
@@ -447,7 +447,7 @@
     'err.USERNAME_INVALID': 'Sunan shiga dole ya zama haruffa 3–100 ba tare da sarari ba.', 'err.PASSWORD_INVALID': 'Kalmar sirri dole ta zama haruffa 8–128.',
     'err.USERNAME_TAKEN': 'Wani ya riga ya yi amfani da wannan sunan shiga.', 'err.FORBIDDEN': 'Ba ka da izinin yin haka.',
     'err.SUBSCRIPTION_ENDED': 'Gwajinka ko rajistarka ya ƙare. Sabunta don ci gaba da ajiye canje-canje.', 'err.PAYLOAD_TOO_LARGE': 'Bayanai sun yi yawa. Fitar da tsofaffin rahotanni ka sake gwadawa.',
-    'err.CONFLICT': 'Wata na’ura ta ajiye a lokaci guda. Don Allah a sake gwadawa.', 'err.RESET': 'An share bayanai a wata na’ura. Ana sake lodawa…',
+    'err.CONFLICT': 'Wata na’ura ta ajiye a lokaci guda. Don Allah a sake gwadawa.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'An share bayanai a wata na’ura. Ana sake lodawa…',
     'err.BAD_REQUEST': 'Wannan buƙatar ba ta da inganci.', 'err.STAFF_LIMIT': 'An kai iyakar ma’aikata.', 'err.SERVER_ERROR': 'Wata matsala ta faru daga gare mu. Don Allah a sake gwadawa.',
     'err.NETWORK': 'Ba a iya haɗawa da sabar ba. Duba haɗin intanetinka.'
   };
@@ -558,7 +558,7 @@
     'err.USERNAME_INVALID': 'Login must be 3–100 characters and no space.', 'err.PASSWORD_INVALID': 'Password must be 8–128 characters.',
     'err.USERNAME_TAKEN': 'Person don already use that login.', 'err.FORBIDDEN': 'You no get permission to do that one.',
     'err.SUBSCRIPTION_ENDED': 'Your trial or subscription don finish. Renew so you fit dey save changes.', 'err.PAYLOAD_TOO_LARGE': 'Data too much. Download old reports then try again.',
-    'err.CONFLICT': 'Another device save for the same time. Abeg try again.', 'err.RESET': 'Dem clear the data for another device. E dey reload…',
+    'err.CONFLICT': 'Another device save for the same time. Abeg try again.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'Dem clear the data for another device. E dey reload…',
     'err.BAD_REQUEST': 'That request no correct.', 'err.STAFF_LIMIT': 'You don reach the maximum workers.', 'err.SERVER_ERROR': 'Wahala happen for our side. Abeg try again.',
     'err.NETWORK': 'We no fit reach the server. Check your network.'
   };
