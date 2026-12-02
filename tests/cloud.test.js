@@ -82,6 +82,34 @@ test('cleanState drops malformed data and hostile keys', () => {
   assert.equal(s.payments[0].amount, 0);
 });
 
+test('credit record merge prefers the newest timestamp on either device', () => {
+  const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
+  const remote = {
+    debtors: [{ id: 'D1', name: 'Remote newer', createdAt: old, updatedAt: fresh }],
+    creditSales: [{ id: 'S1', debtorId: 'D1', total: 200, createdAt: fresh }],
+    payments: [{ id: 'P1', debtorId: 'D1', amount: 50, createdAt: fresh }]
+  };
+  const staleLocal = {
+    debtors: [{ id: 'D1', name: 'Local stale', createdAt: old, updatedAt: old }],
+    creditSales: [{ id: 'S1', debtorId: 'D1', total: 100, createdAt: old }],
+    payments: [{ id: 'P1', debtorId: 'D1', amount: 25, createdAt: old }]
+  };
+  let merged = I.mergeState(remote, staleLocal);
+  assert.equal(merged.debtors[0].name, 'Remote newer');
+  assert.equal(merged.creditSales[0].total, 200);
+  assert.equal(merged.payments[0].amount, 50);
+
+  const newerLocal = {
+    debtors: [{ id: 'D1', name: 'Local newest', createdAt: old, updatedAt: '2026-11-30T12:00:00.000Z' }],
+    creditSales: [{ id: 'S1', debtorId: 'D1', total: 300, createdAt: '2026-11-30T12:00:00.000Z' }],
+    payments: [{ id: 'P1', debtorId: 'D1', amount: 75, createdAt: '2026-11-30T12:00:00.000Z' }]
+  };
+  merged = I.mergeState(remote, newerLocal);
+  assert.equal(merged.debtors[0].name, 'Local newest');
+  assert.equal(merged.creditSales[0].total, 300);
+  assert.equal(merged.payments[0].amount, 75);
+});
+
 test('merge retains remote-only records and prefers incoming matching IDs', () => {
   assert.deepEqual(I.mergeById([{ id: 'a', v: 1 }, { id: 'b', v: 1 }], [{ id: 'b', v: 2 }, { id: 'c', v: 3 }]), [{ id: 'a', v: 1 }, { id: 'b', v: 2 }, { id: 'c', v: 3 }]);
 });
