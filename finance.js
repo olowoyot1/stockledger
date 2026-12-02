@@ -20,7 +20,7 @@
   const products = () => records(keys().products);
   const activeBranch = () => SL().activeBranchId();
   const branchRecords = () => records(keys().branches);
-  const inBranch = rows => rows.filter(x => !x.branchId || x.branchId === activeBranch());
+  const inBranch = rows => rows.filter(x => x.branchId ? x.branchId === activeBranch() : activeBranch() === 'MAIN');
   const notify = msg => SL().toast(msg);
   const guard = () => SL().guard();
   const dateVal = id => $(id).value || SL().today();
@@ -74,7 +74,7 @@
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
-    ['supplierForm','purchaseForm','expenseForm','cashForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
+    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
     renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderSummary();
   }
   function bind() {
@@ -117,7 +117,7 @@
       try {
         SL().receiveStock(p.id,baseQty);
         const all=purchases(); all.push(record); write(keys().purchases,all);
-        if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
+        if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
         const prod=products(); const target=prod.find(x=>String(x.id)===String(p.id)); if(target) { target.costPrice=unitCost/factor; write(keys().products,prod); }
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
       } catch(err) { notify(err.message || 'Could not record purchase.'); }
@@ -125,15 +125,15 @@
     $('expenseForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
       const amount=Number($('expenseAmount').value); if(!(amount>0)) return;
-      const stamp=now(), record={id:id('EXP'),kind:'expense',date:dateVal('expenseDate'),category:$('expenseCategory').value,name:$('expenseName').value.trim(),amount,currency:'NGN',status:'paid',paymentMethod:$('expenseMethod').value,reference:$('expenseRef').value.trim(),createdAt:stamp,updatedAt:stamp};
+      const stamp=now(), record={id:id('EXP'),kind:'expense',date:dateVal('expenseDate'),branchId:activeBranch(),category:$('expenseCategory').value,name:$('expenseName').value.trim(),amount,currency:'NGN',status:'paid',paymentMethod:$('expenseMethod').value,reference:$('expenseRef').value.trim(),createdAt:stamp,updatedAt:stamp};
       const all=expenses(); all.push(record); write(keys().expenses,all);
-      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Expense — '+record.name,amount,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash);
+      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Expense — '+record.name,branchId:activeBranch(),amount,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash);
       e.target.reset(); $('expenseDate').value=SL().today(); render(); notify('Expense saved.');
     });
     $('cashForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
       const amount=Number($('cashAmount').value); if(!(amount>0)) return;
-      const stamp=now(), record={id:id('CASH'),kind:'cash',date:dateVal('cashDate'),name:$('cashName').value.trim(),amount,direction:$('cashDirection').value,paymentMethod:$('cashMethod').value,status:'posted',createdAt:stamp,updatedAt:stamp};
+      const stamp=now(), record={id:id('CASH'),kind:'cash',date:dateVal('cashDate'),branchId:activeBranch(),name:$('cashName').value.trim(),amount,direction:$('cashDirection').value,paymentMethod:$('cashMethod').value,status:'posted',createdAt:stamp,updatedAt:stamp};
       const all=cashEntries(); all.push(record); write(keys().cash,all);
       e.target.reset(); $('cashDate').value=SL().today(); render(); notify('Cashbook entry saved.');
     });
