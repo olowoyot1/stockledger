@@ -89,13 +89,16 @@ test('cleanState sanitises purchasing, supplier, expense and cashbook ledgers', 
     suppliers: [{ id: 'SUP-1', name: 'Main Supplier', phone: '+2348000000000', address: 'Lagos', createdAt: '2026-11-01T00:00:00Z' }],
     purchases: [{ id: 'PUR-1', date: '2026-11-30', supplierId: 'SUP-1', productId: 'P-1', name: 'Rice', qty: '2', unit: 'Bag', baseQty: '100', unitCost: '40000', amount: '80000', status: 'unpaid', lines: [{ productId: 'P-1', description: 'Rice', qty: 2, unit: 'Bag', unitCost: 40000, total: 80000 }] }],
     expenses: [{ id: 'EXP-1', date: '2026-11-30', category: 'Fuel', name: 'Generator fuel', amount: '5000', status: 'paid' }],
-    cashEntries: [{ id: 'CASH-1', date: '2026-11-30', name: 'Expense', amount: '5000', direction: 'out', paymentMethod: 'Cash' }]
+    supplierPayments: [{ id: 'SP-USD-1', date: '2026-11-30', supplierId: 'SUP-1', name: 'Main Supplier', amount: '125.50', currency: 'USD', status: 'paid' }],
+    cashEntries: [{ id: 'CASH-1', date: '2026-11-30', name: 'Expense', amount: '5000', direction: 'out', paymentMethod: 'Cash', currency: 'NGN' }]
   });
   assert.equal(s.suppliers[0].name, 'Main Supplier');
   assert.equal(s.suppliers[0].phone, '+2348000000000');
   assert.equal(s.purchases[0].amount, 80000);
   assert.equal(s.purchases[0].lines[0].total, 80000);
   assert.equal(s.expenses[0].category, 'Fuel');
+  assert.equal(s.supplierPayments[0].currency, 'USD');
+  assert.equal(s.supplierPayments[0].amount, 125.5);
   assert.equal(s.cashEntries[0].direction, 'out');
 });
 
