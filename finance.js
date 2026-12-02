@@ -346,8 +346,8 @@
     ['purchaseDate','expenseDate','cashDate','supplierPaymentDate','manualJournalDate'].forEach(id => { $(id).value = SL().today(); });
     $('plFrom').value = monthStart(); $('plTo').value = SL().today();
     $('runPLBtn').addEventListener('click', renderAccounting);
-    $('importBankStatementBtn').disabled=!owner;
-    $('bankStatementFile').disabled=!owner;
+    $('importBankStatementBtn').disabled=!['owner','superadmin'].includes(SL().account()?.role);
+    $('bankStatementFile').disabled=!['owner','superadmin'].includes(SL().account()?.role);
     $('importBankStatementBtn').addEventListener('click', importBankStatement);
     $('bankReconciliationTable').addEventListener('click', e=>{
       const btn=e.target.closest('.bank-match-btn'); if(!btn) return;
