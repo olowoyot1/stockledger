@@ -1036,6 +1036,30 @@
     setTimeout(cloudPull, 250);
   }
 
+  function recordCreditSale(productId, baseQty, total, saleId) {
+    if (!guard()) return false;
+    const p=products.find(x=>String(x.id)===String(productId)), qty=num(baseQty), amount=num(total);
+    if(!p || !(qty>0) || !(amount>0)) throw new Error('Invalid credit sale details.');
+    const date=today(), current=days[date] || {date,rows:[]}, nextRows=Array.isArray(current.rows)?[...current.rows]:[];
+    let row=nextRows.find(x=>String(x.id)===String(productId));
+    if(!row) {
+      const opening=openStock(p,date);
+      row={id:p.id,category:p.category,name:p.name,price:num(p.price),costPrice:num(p.costPrice),opening,added:0,closing:opening,
+        baseUnit:p.baseUnit||'Piece',units:productUnits(p),currency:p.currency||'NGN',transferIn:0,transferOut:0,adjustmentIn:0,adjustmentOut:0,transactions:[]};
+      nextRows.push(row);
+    }
+    const available=calc(row).closing;
+    if(available<qty) throw new Error('Not enough closing stock for this credit sale.');
+    row.closing=available-qty;
+    row.salesTotal=num(row.salesTotal)+amount;
+    row.transactions=[...(Array.isArray(row.transactions)?row.transactions:[]),{id:String(saleId||uid('CR')),baseQty:qty}];
+    days={...days,[date]:{...current,date,updatedAt:new Date().toISOString(),rows:nextRows}};
+    dirty.d=true; schedule();
+    document.dispatchEvent(new CustomEvent('sl:dayPersisted',{detail:{date,branchId:activeBranchId}}));
+    if(curDate()===date) sales();
+    return true;
+  }
+
   function updateProductCost(productId, costPrice) {
     if (!guard()) return false;
     const p=products.find(x=>String(x.id)===String(productId));
@@ -1177,7 +1201,7 @@
   }
 
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, updateProductCost, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, updateProductCost, recordCreditSale, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);
