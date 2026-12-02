@@ -180,6 +180,25 @@
       trial[key].debit+=Number(line.debit||0); trial[key].credit+=Number(line.credit||0);
     }));
     $('trialBalance').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Currency</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+Object.values(trial).map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.currency)+'</td><td>'+money(x.debit,x.currency)+'</td><td>'+money(x.credit,x.currency)+'</td></tr>').join('')+'</tbody></table></div>';
+    const bs={};
+    inBranch(journals()).filter(j=>j.status!=='void' && j.date<=end).forEach(j=>j.lines.forEach(line=>{
+      const a=accounts().find(x=>x.id===line.accountId); if(!a) return;
+      const cur=line.currency||'NGN'; bs[cur] ||= {assets:0,liabilities:0,equity:0,income:0,expenses:0};
+      const debit=Number(line.debit||0), credit=Number(line.credit||0);
+      if(a.type==='asset') bs[cur].assets += debit-credit;
+      else if(a.type==='liability') bs[cur].liabilities += credit-debit;
+      else if(a.type==='equity') bs[cur].equity += credit-debit;
+      else if(a.type==='income') bs[cur].income += credit-debit;
+      else if(a.type==='expense') bs[cur].expenses += debit-credit;
+    }));
+    $('balanceSheetDate').textContent='As at '+end;
+    $('balanceSheet').innerHTML=Object.entries(bs).map(([cur,x])=>{
+      const equity=x.equity+x.income-x.expenses, difference=x.assets-x.liabilities-equity;
+      return '<div class="table-wrap"><table><thead><tr><th>'+cur+' position</th><th>Amount</th></tr></thead><tbody>'+
+        '<tr><td>Assets</td><td>'+money(x.assets,cur)+'</td></tr><tr><td>Liabilities</td><td>'+money(x.liabilities,cur)+'</td></tr>'+
+        '<tr><td>Owner equity + retained profit</td><td>'+money(equity,cur)+'</td></tr><tr><th>Liabilities + equity</th><th>'+money(x.liabilities+equity,cur)+'</th></tr>'+
+        '<tr><td>Balance check</td><td>'+money(difference,cur)+'</td></tr></tbody></table></div>';
+    }).join('') || '<p class="muted">No balance sheet activity in this period.</p>';
     $('journalTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Source</th><th>Lines</th><th>Debit</th></tr></thead><tbody>'+byNewest(entries).slice(0,100).map(j=>'<tr><td>'+esc(j.date)+'</td><td>'+esc(j.description)+'</td><td>'+esc(j.source||'manual')+'</td><td>'+j.lines.length+'</td><td>'+money(j.lines.reduce((n,l)=>n+Number(l.debit||0),0))+'</td></tr>').join('')+'</tbody></table></div>';
   }
   function renderSummary() {
