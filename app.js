@@ -9,7 +9,8 @@
 
   // Storage keys keep their legacy names so existing installs keep their data.
   const KEYS = { products: 'dc_products_v3', days: 'dc_days_v3', deleted: 'dc_deleted_products_v1', deletedDays: 'dc_deleted_days_v1', epoch: 'dc_reset_epoch_v1',
-    debtors: 'dc_debtors_v1', credit: 'dc_credit_sales_v1', payments: 'dc_debtor_payments_v1', account: 'dc_account' };
+    debtors: 'dc_debtors_v1', credit: 'dc_credit_sales_v1', payments: 'dc_debtor_payments_v1',
+    suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
   const CATS = ['Drinks', 'Snacks', 'Bread', 'Akara'];
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024, MAX_IMPORT_ROWS = 5000, MAX_RANGE_DAYS = 1830;
@@ -165,6 +166,8 @@
         try {
           const saved = await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
             debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
+            suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
+            cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []),
             baseUpdatedAt: cloud.baseUpdatedAt });
           cloud.baseUpdatedAt = saved.updatedAt || cloud.baseUpdatedAt;
           status('status.cloudSaved', 'saved');
@@ -236,6 +239,8 @@
         const remote = out.data;
         if (remote.resetAt && remote.resetAt !== read(KEYS.epoch, '')) { wipeLocal(); localStorage.setItem(KEYS.epoch, JSON.stringify(remote.resetAt)); }
         const localDebtors = read(KEYS.debtors, []), localSales = read(KEYS.credit, []), localPayments = read(KEYS.payments, []);
+        const ledgerKeys = [[KEYS.suppliers, 'suppliers'], [KEYS.purchases, 'purchases'], [KEYS.expenses, 'expenses'], [KEYS.cash, 'cashEntries'], [KEYS.branches, 'branches']];
+        const localLedger = Object.fromEntries(ledgerKeys.map(([key, field]) => [field, read(key, [])]));
         deletedProductIds = [...new Set([...deletedProductIds, ...(remote.deletedProductIds || [])].map(String))];
         const gone = new Set(deletedProductIds);
         products = (dirty.p ? mergeRecords(products, remote.products) : mergeRecords(remote.products, products)).filter(p => !gone.has(String(p.id)));
@@ -245,8 +250,10 @@
         const debtors = mergeCreditRecords(localDebtors, remote.debtors), creditSales = mergeCreditRecords(localSales, remote.creditSales), payments = mergeCreditRecords(localPayments, remote.payments);
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || []) || !same(days, remote.days || {}) || !same(deletedDays, remote.deletedDays || {})
-          || !same(debtors, remote.debtors || []) || !same(creditSales, remote.creditSales || []) || !same(payments, remote.payments || []);
+          || !same(debtors, remote.debtors || []) || !same(creditSales, remote.creditSales || []) || !same(payments, remote.payments || [])
+          || ledgerKeys.some(([key, field]) => !same(mergeCreditRecords(localLedger[field], remote[field] || []), remote[field] || []));
         write(KEYS.debtors, debtors); write(KEYS.credit, creditSales); write(KEYS.payments, payments);
+        ledgerKeys.forEach(([key, field]) => write(key, mergeCreditRecords(localLedger[field], remote[field] || [])));
         write(KEYS.products, products); write(KEYS.deleted, deletedProductIds); write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
         renderAll();
         document.dispatchEvent(new CustomEvent('sl:data'));
@@ -742,7 +749,9 @@
       app: 'StockLedger', version: 1, exportedAt: new Date().toISOString(),
       resetAt: read(KEYS.epoch, ''),
       products, days, deletedProductIds, deletedDays,
-      debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, [])
+      debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
+      suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
+      cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, [])
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -757,7 +766,9 @@
       const data = JSON.parse(await file.text());
       if (!data || data.app !== 'StockLedger' || data.version !== 1 ||
           !Array.isArray(data.products) || !data.days || typeof data.days !== 'object' || Array.isArray(data.days) ||
-          !Array.isArray(data.debtors) || !Array.isArray(data.creditSales) || !Array.isArray(data.payments)) {
+          !Array.isArray(data.debtors) || !Array.isArray(data.creditSales) || !Array.isArray(data.payments) ||
+          !Array.isArray(data.suppliers || []) || !Array.isArray(data.purchases || []) || !Array.isArray(data.expenses || []) ||
+          !Array.isArray(data.cashEntries || []) || !Array.isArray(data.branches || [])) {
         throw new Error('This is not a supported StockLedger backup.');
       }
       const currentEpoch = read(KEYS.epoch, '');
@@ -777,6 +788,8 @@
       localStorage.setItem(KEYS.debtors, JSON.stringify(mergeCreditRecords(read(KEYS.debtors, []), data.debtors)));
       localStorage.setItem(KEYS.credit, JSON.stringify(mergeCreditRecords(read(KEYS.credit, []), data.creditSales)));
       localStorage.setItem(KEYS.payments, JSON.stringify(mergeCreditRecords(read(KEYS.payments, []), data.payments)));
+      [[KEYS.suppliers,'suppliers'],[KEYS.purchases,'purchases'],[KEYS.expenses,'expenses'],[KEYS.cash,'cashEntries'],[KEYS.branches,'branches']].forEach(([key,field]) =>
+        localStorage.setItem(key, JSON.stringify(mergeCreditRecords(read(key, []), data[field] || []))));
       queueSync(); renderAll(); document.dispatchEvent(new CustomEvent('sl:data'));
       toast('Backup merged. Keep this device online until cloud sync completes.');
     } catch (e) { toast(e.message || 'Could not restore this backup.'); }
