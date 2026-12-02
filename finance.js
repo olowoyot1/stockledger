@@ -28,7 +28,7 @@
   const products = () => records(keys().products);
   const DEFAULT_ACCOUNTS = [
     ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],['1150','Sales Clearing','asset','debit'],
-    ['1200','Inventory','asset','debit'],['2000','Accounts Payable','liability','credit'],['3000',"Owner's Equity",'equity','credit'],
+    ['1200','Inventory','asset','debit'],['1300','Input VAT Recoverable','asset','debit'],['2000','Accounts Payable','liability','credit'],['2100','VAT Payable','liability','credit'],['3000',"Owner's Equity",'equity','credit'],
     ['4000','Sales Revenue','income','credit'],['4900','Inventory Gain','income','credit'],['5000','Cost of Goods Sold','expense','debit'],
     ['5100','Stock Loss','expense','debit'],['6000','Rent Expense','expense','debit'],['6010','Electricity Expense','expense','debit'],
     ['6020','Transport Expense','expense','debit'],['6030','Fuel Expense','expense','debit'],['6040','Wages Expense','expense','debit'],
@@ -192,8 +192,10 @@
   function syncPosJournals() {
     posSales().filter(s=>(s.branchId||'MAIN')===activeBranch() && Number(s.amount||0)>0).forEach(s=>{
       const currency=/^[A-Z]{3}$/.test(String(s.currency||''))?s.currency:'NGN';
-      postJournal('POS-'+s.id,s.date||SL().today(),'POS receipt — '+(s.receiptNumber||s.id),'posSale',s.id,activeBranch(),
-        [journalLine(cashCode(s.paymentMethod),Number(s.amount),0,currency),journalLine('1150',0,Number(s.amount),currency)]);
+      const net=Array.isArray(s.lines)?s.lines.reduce((n,l)=>n+Number(l.total||0),0):Number(s.subtotal||s.amount||0), tax=Number(s.taxAmount||0);
+      const lines=[journalLine(cashCode(s.paymentMethod),Number(s.amount),0,currency),journalLine('1150',0,net,currency)];
+      if(tax>0) lines.push(journalLine('2100',0,tax,currency));
+      postJournal('POS-'+s.id,s.date||SL().today(),'POS receipt — '+(s.receiptNumber||s.id),'posSale',s.id,activeBranch(),lines);
     });
   }
   function parseStatementCsv(text) {
