@@ -139,6 +139,8 @@ const cleanProduct = p => {
   if (p.barcode) out.barcode = text(p.barcode, 64);
   if (p.costPrice !== undefined) out.costPrice = amount(p.costPrice);
   if (p.reorderLevel !== undefined) out.reorderLevel = amount(p.reorderLevel);
+  if (p.taxRate !== undefined) out.taxRate = Math.max(0,Math.min(100,amount(p.taxRate)));
+  if (p.taxCode) out.taxCode = ['standard','zero','exempt'].includes(p.taxCode) ? p.taxCode : 'standard';
   if (/^[A-Z]{3}$/.test(String(p.currency || ''))) out.currency = String(p.currency);
   if (Array.isArray(p.priceLog)) out.priceLog = list(p.priceLog, l => isObj(l) ? { at: stamp(l.at), date: text(l.date, 10), from: amount(l.from), to: amount(l.to), src: text(l.src, 40) } : null, 200);
   return out;
@@ -185,7 +187,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (!isObj(r) || !text(r.id, 80)) return null;
   const out = { id: text(r.id, 80), kind, date: isDate(r.date) ? r.date : '',
     name: text(r.name, 160), reference: text(r.reference, 100), receiptNumber: text(r.receiptNumber, 100), notes: text(r.notes, 500),
-    amount: amount(r.amount), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
+    amount: amount(r.amount), subtotal: amount(r.subtotal), inventoryAmount: amount(r.inventoryAmount), taxAmount: amount(r.taxAmount), taxRate: Math.max(0,Math.min(100,amount(r.taxRate))), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
     status: ['draft','posted','void','paid','unpaid','matched','pending'].includes(r.status) ? r.status : 'posted',
     createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) };
   if (r.supplierId) out.supplierId = text(r.supplierId, 80);
@@ -212,7 +214,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (r.dueDate && isDate(r.dueDate)) out.dueDate = r.dueDate;
   if (Array.isArray(r.lines)) out.lines = list(r.lines, l => isObj(l) ? {
     productId: text(l.productId, 64), description: text(l.description, 160),
-    qty: amount(l.qty), baseQty: amount(l.baseQty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), unitPrice: amount(l.unitPrice), total: amount(l.total)
+    qty: amount(l.qty), baseQty: amount(l.baseQty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), unitPrice: amount(l.unitPrice), taxRate: Math.max(0,Math.min(100,amount(l.taxRate))), taxAmount: amount(l.taxAmount), total: amount(l.total)
   } : null, 1000);
   return out;
 };
