@@ -630,7 +630,35 @@ async function handler(req, res) {
       const companies = await sb(WS + '?select=id,username,business_name,plan,trial_ends_at,paid_until,role,created_at&order=created_at.desc');
       const members = await sb(MEM + '?select=workspace_id');
       const counts = members.reduce((c, m) => (c[m.workspace_id] = (c[m.workspace_id] || 0) + 1, c), {});
-      return send(res, 200, { ok: true, companies: companies.map(c => ({ ...c, staffCount: counts[c.id] || 0 })) });
+      let payments = [];
+      try { payments = await sb('dc_payments?select=workspace_id,amount_kobo,status,paid_at&status=eq.paid&order=paid_at.desc&limit=5000'); } catch (e) { console.warn('payment history unavailable:', e.message); }
+      const revenue = payments.reduce((n,p)=>n+Number(p.amount_kobo||0),0);
+      const paymentStats = {};
+      payments.forEach(p=>{const s=paymentStats[p.workspace_id] ||= {count:0,totalKobo:0,lastPaidAt:null};s.count++;s.totalKobo+=Number(p.amount_kobo||0);if(!s.lastPaidAt||String(p.paid_at)>String(s.lastPaidAt))s.lastPaidAt=p.paid_at;});
+      return send(res, 200, { ok: true, companies: companies.map(c => ({ ...c, staffCount: counts[c.id] || 0,
+        paymentCount: paymentStats[c.id]?.count || 0, paidTotalKobo: paymentStats[c.id]?.totalKobo || 0,
+        lastPaidAt: paymentStats[c.id]?.lastPaidAt || null })), summary: { companyCount: companies.length,
+        activeCount: companies.filter(c=>c.plan==='active' && (!c.paid_until || Date.parse(c.paid_until)>=Date.now())).length,
+        trialCount: companies.filter(c=>c.plan==='trial' && (!c.trial_ends_at || Date.parse(c.trial_ends_at)>=Date.now())).length,
+        expiredCount: companies.filter(c=>c.plan==='expired' || (c.paid_until && Date.parse(c.paid_until)<Date.now()) || (c.plan==='trial' && c.trial_ends_at && Date.parse(c.trial_ends_at)<Date.now())).length,
+        paidRevenueKobo: revenue } });
+    }
+
+    if (action === 'companyPayments') {
+      if (role !== 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Superadmin access is required.');
+      const companyId=String(body.companyId||'');
+      if(!/^[0-9a-f-]{36}$/i.test(companyId)) return fail(res,400,'BAD_REQUEST','Invalid company ID.');
+      const rows=await sb('dc_payments?select=reference,workspace_id,amount_kobo,months,status,transaction_id,paid_at,created_at&workspace_id=eq.'+enc(companyId)+'&order=created_at.desc&limit=200');
+      return send(res,200,{ok:true,payments:rows});
+    }
+
+    if (action === 'listAuditLogs') {
+      if (role !== 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Superadmin access is required.');
+      const companyId=String(body.companyId||'');
+      let query='?select=id,actor_workspace_id,workspace_id,actor,action,details,created_at&order=created_at.desc&limit=300';
+      if(companyId && /^[0-9a-f-]{36}$/i.test(companyId)) query+='&workspace_id=eq.'+enc(companyId);
+      const logs=await sb(AUDIT+query);
+      return send(res,200,{ok:true,logs});
     }
 
     if (action === 'createCompany' || action === 'extendCompany' || action === 'deleteCompany') {

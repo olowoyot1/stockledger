@@ -375,7 +375,12 @@ test('superadmin can change login (previously crashed) and list companies; owner
   assert.equal(boss.body.account.role, 'superadmin');
   const list = await call({ action: 'listCompanies' }, boss.body.token);
   assert.equal(list.body.companies.length, 2);
+  assert.equal(list.body.summary.companyCount, 2);
   assert.equal((await call({ action: 'listCompanies' }, owner.token)).status, 403);
+  assert.equal((await call({ action: 'listAuditLogs' }, owner.token)).status, 403);
+  const audit = await call({ action: 'listAuditLogs' }, boss.body.token);
+  assert.equal(audit.status, 200);
+  assert.ok(Array.isArray(audit.body.logs));
   const ch = await call({ action: 'changeAuth', newUsername: 'boss2@stockledger.ng', newPassword: 'super-secret-2', currentPassword: 'super-secret-1' }, boss.body.token);
   assert.equal(ch.status, 200);
 });
