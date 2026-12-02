@@ -4,13 +4,14 @@
   'use strict';
   const SL = () => window.StockLedger, t = (k, v) => window.I18N.t(k, v), $ = id => document.getElementById(id);
   const th = (k, v) => SL().th(k, v), esc = x => SL().esc(x), money = x => SL().money(x);
-  let view = 'debtors', ledgerId = null, debtors = [], sales = [], payments = [];
+  let view = 'debtors', ledgerId = null, debtors = [], sales = [], payments = [], cashEntries = [];
 
-  const load = () => { const K = SL().KEYS; debtors = SL().read(K.debtors, []); sales = SL().read(K.credit, []); payments = SL().read(K.payments, []); };
+  const load = () => { const K = SL().KEYS; debtors = SL().read(K.debtors, []); sales = SL().read(K.credit, []); payments = SL().read(K.payments, []); cashEntries = SL().read(K.cash, []); };
   function persist() {
     const K = SL().KEYS;
-    const ok = SL().write(K.debtors, debtors) && SL().write(K.credit, sales) && SL().write(K.payments, payments);
+    const ok = SL().write(K.debtors, debtors) && SL().write(K.credit, sales) && SL().write(K.payments, payments) && SL().write(K.cash, cashEntries);
     if (!ok) SL().toast(t('toast.storageFull'));
+    else document.dispatchEvent(new CustomEvent('sl:creditPersisted'));
     return ok;
   }
   const totalSales = d => sales.filter(x => x.debtorId === d.id).reduce((s, x) => s + Number(x.total || 0), 0);
@@ -79,7 +80,7 @@
     if (!SL().guard()) return;
     const name = val('crName').trim(); if (!name) { SL().toast(t('cr.nameReq')); return; }
     const now = new Date().toISOString();
-    debtors.push({ id: mk('D'), name, phone: val('crPhone').trim(), address: val('crAddress').trim(), creditLimit: amt('crLimit'), openingBalance: amt('crOpening'), notes: val('crNotes').trim(), createdAt: now, updatedAt: now });
+    debtors.push({ id: mk('D'), name, phone: val('crPhone').trim(), address: val('crAddress').trim(), branchId: SL().activeBranchId(), creditLimit: amt('crLimit'), openingBalance: amt('crOpening'), notes: val('crNotes').trim(), createdAt: now, updatedAt: now });
     if (persist()) { SL().toast(t('cr.debtorAdded')); render(); }
   }
   function saveSale() {
@@ -90,17 +91,24 @@
     const d = debtors.find(x => x.id === debtorId), after = balance(d) + total - paid;
     if (d.creditLimit > 0 && after > d.creditLimit && !confirm(t('cr.overLimit', { name: d.name, balance: money(after), limit: money(d.creditLimit) }))) return;
     const now = new Date().toISOString(), saleId = mk('S');
-    sales.push({ id: saleId, date: SL().today(), debtorId, items: [{ productId: p.id, name: p.name, qty, unitPrice: price, total }], total, paid, dueDate: val('crSaleDue') || SL().today(), notes: val('crSaleNotes').trim(), createdAt: now, updatedAt: now });
-    if (paid > 0) payments.push({ id: mk('P'), date: SL().today(), debtorId, amount: paid, method: 'At sale', reference: t('cr.atSale'), notes: t('cr.paymentAtSale'), createdAt: now, updatedAt: now });
+    const branchId=SL().activeBranchId();
+    sales.push({ id: saleId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', items: [{ productId: p.id, name: p.name, qty, unitPrice: price, total }], total, paid, dueDate: val('crSaleDue') || SL().today(), notes: val('crSaleNotes').trim(), createdAt: now, updatedAt: now });
+    let paymentId=null;
+    if (paid > 0) { paymentId=mk('P'); const payment={ id: paymentId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', amount: paid, method: 'At sale', reference: t('cr.atSale'), notes: t('cr.paymentAtSale'), createdAt: now, updatedAt: now }; payments.push(payment); cashEntries.push({id:mk('CASH'),kind:'cash',date:payment.date,branchId,name:'Customer payment — '+d.name,amount:paid,direction:'in',paymentMethod:'Cash',currency:payment.currency||'NGN',reference:payment.reference,sourceId:payment.id,createdAt:now,updatedAt:now}); }
+    try { SL().recordCreditSale(p.id,qty,total,saleId); }
+    catch(err) { sales.pop(); if(paymentId) payments.pop(); SL().toast(err.message || t('cr.saleInvalid')); return; }
     if (persist()) { SL().toast(t('cr.saleDone', { amount: money(total - paid) })); render(); }
+    else { sales.pop(); if(paymentId) { payments.pop(); cashEntries.pop(); } SL().reverseCreditSale(p.id,saleId,qty,total); }
   }
   function savePay() {
     if (!SL().guard()) return;
     const debtorId = val('crPayDebtor'), amount = amt('crPayAmount'); if (!debtorId || amount <= 0) { SL().toast(t('cr.payInvalid')); return; }
     const d = debtors.find(x => x.id === debtorId), owed = balance(d);
     if (amount > owed && !confirm(t('cr.overBalance', { balance: money(Math.max(0, owed)) }))) return;
-    payments.push({ id: mk('P'), date: val('crPayDate') || SL().today(), debtorId, amount, method: val('crPayMethod'), reference: val('crPayRef').trim(), notes: val('crPayNotes').trim(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-    if (persist()) { SL().toast(t('cr.payDone')); render(); }
+    const payment={ id: mk('P'), date: val('crPayDate') || SL().today(), branchId: SL().activeBranchId(), debtorId, currency:'NGN', amount, method: val('crPayMethod'), reference: val('crPayRef').trim(), notes: val('crPayNotes').trim(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    payments.push(payment);
+    cashEntries.push({id:mk('CASH'),kind:'cash',date:payment.date,branchId:payment.branchId,name:'Customer payment — '+d.name,amount,direction:'in',paymentMethod:payment.method,currency:payment.currency||'NGN',reference:payment.reference,sourceId:payment.id,createdAt:payment.createdAt,updatedAt:payment.updatedAt});
+    if (persist()) { SL().toast(t('cr.payDone')); render(); } else { payments.pop(); cashEntries.pop(); }
   }
 
   const root = $('creditRoot');

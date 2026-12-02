@@ -125,9 +125,9 @@
   }
   function renderTables() {
     $('purchaseTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Reference</th></tr></thead><tbody>' +
-      (byNewest(inBranch(purchases())).slice(0,100).map(p => '<tr><td>' + esc(p.date) + '</td><td>' + esc(suppliers().find(s=>s.id===p.supplierId)?.name || '—') + '</td><td>' + esc(p.name) + '</td><td>' + Number(p.qty || 0) + ' ' + esc(p.unit || '') + '</td><td>' + money(p.amount) + '</td><td>' + esc(p.status) + '</td><td>' + esc(p.reference || '') + '</td></tr>').join('') || '<tr><td colspan="7" class="muted">No purchases recorded.</td></tr>') + '</tbody></table></div>';
+      (byNewest(inBranch(purchases())).slice(0,100).map(p => '<tr><td>' + esc(p.date) + '</td><td>' + esc(suppliers().find(s=>s.id===p.supplierId)?.name || '—') + '</td><td>' + esc(p.name) + '</td><td>' + Number(p.qty || 0) + ' ' + esc(p.unit || '') + '</td><td>' + money(p.amount,p.currency||'NGN') + '</td><td>' + esc(p.status) + '</td><td>' + esc(p.reference || '') + '</td></tr>').join('') || '<tr><td colspan="7" class="muted">No purchases recorded.</td></tr>') + '</tbody></table></div>';
     $('expenseTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Method</th></tr></thead><tbody>' +
-      (byNewest(inBranch(expenses())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + esc(e.category) + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount) + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No expenses recorded.</td></tr>') + '</tbody></table></div>';
+      (byNewest(inBranch(expenses())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + esc(e.category) + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount,e.currency||'NGN') + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No expenses recorded.</td></tr>') + '</tbody></table></div>';
     $('cashTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Direction</th><th>Description</th><th>Amount</th><th>Account</th></tr></thead><tbody>' +
       (byNewest(inBranch(cashEntries())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + (e.direction === 'in' ? 'Money in' : 'Money out') + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount) + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No cashbook entries recorded.</td></tr>') + '</tbody></table></div>';
   }
@@ -165,6 +165,27 @@
     });
     journals().filter(j=>j.source==='dailySales' && j.branchId===branchId && !wanted.has(j.id) && j.status!=='void')
       .forEach(j=>upsertJournal({...j,status:'void'}));
+  }
+  function syncCreditJournals() {
+    const branchId=activeBranch(), debtorsList=records(keys().debtors), salesList=records(keys().credit), paymentList=records(keys().payments);
+    debtorsList.filter(d=>(d.branchId||'MAIN')===branchId && Number(d.openingBalance||0)!==0).forEach(d=>{
+      const balance=Number(d.openingBalance||0), abs=Math.abs(balance);
+      const lines=balance>0 ? [journalLine('1100',abs,0,'NGN'),journalLine('3000',0,abs,'NGN')]
+        : [journalLine('3000',abs,0,'NGN'),journalLine('1100',0,abs,'NGN')];
+      postJournal('AR-OPEN-'+d.id,SL().today(),'Opening debtor balance — '+d.name,'openingReceivable',d.id,branchId,lines);
+    });
+    salesList.filter(s=>(s.branchId||'MAIN')===branchId).forEach(s=>{
+      const amount=Number(s.total||0); if(!(amount>0)) return;
+      const currency=/^[A-Z]{3}$/.test(String(s.currency||''))?s.currency:'NGN';
+      postJournal('AR-SALE-'+s.id,s.date||SL().today(),'Credit sale — '+(debtorsList.find(d=>d.id===s.debtorId)?.name||'Customer'),'creditSale',s.id,branchId,
+        [journalLine('1100',amount,0,currency),journalLine('1150',0,amount,currency)]);
+    });
+    paymentList.filter(p=>(p.branchId||'MAIN')===branchId && Number(p.amount||0)>0).forEach(p=>{
+      const debtor=debtorsList.find(d=>d.id===p.debtorId);
+      const currency=/^[A-Z]{3}$/.test(String(p.currency||''))?p.currency:'NGN';
+      postJournal('AR-PAY-'+p.id,p.date||SL().today(),'Customer payment — '+(debtor?.name||'Customer'),'receivablePayment',p.id,branchId,
+        [journalLine(cashCode(p.method),Number(p.amount),0,currency),journalLine('1100',0,Number(p.amount),currency)]);
+    });
   }
   function renderAccounting() {
     $('accountTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead><tbody>'+accounts().map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td></tr>').join('')+'</tbody></table></div>';
@@ -234,16 +255,19 @@
     const ps = inBranch(purchases()).filter(x => x.date >= start && x.status !== 'void');
     const es = inBranch(expenses()).filter(x => x.date >= start && x.status !== 'void');
     const cs = inBranch(cashEntries()).filter(x => x.date >= start && x.status !== 'void');
-    $('finPurchases').textContent = money(ps.reduce((n,x)=>n+Number(x.amount||0),0));
-    $('finExpenses').textContent = money(es.reduce((n,x)=>n+Number(x.amount||0),0));
-    $('finCashNet').textContent = money(cs.reduce((n,x)=>n+(x.direction==='in'?1:-1)*Number(x.amount||0),0));
-    $('finPayables').textContent = money(Math.max(0, inBranch(purchases()).filter(x=>x.status==='unpaid' && (x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)-inBranch(supplierPayments()).filter(x=>(x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)));
+    const totals=(rows,fn)=>{const out={};rows.forEach(x=>{const cur=x.currency||'NGN';out[cur]=(out[cur]||0)+fn(x);});return Object.entries(out).map(([cur,v])=>money(v,cur)).join(' · ')||money(0);};
+    $('finPurchases').textContent = totals(ps,x=>Number(x.amount||0));
+    $('finExpenses').textContent = totals(es,x=>Number(x.amount||0));
+    $('finCashNet').textContent = totals(cs,x=>(x.direction==='in'?1:-1)*Number(x.amount||0));
+    const payables=[...inBranch(purchases()).filter(x=>x.status==='unpaid'),...inBranch(supplierPayments()).map(x=>({...x,amount:-Number(x.amount||0)}))];
+    const dueBy={};payables.forEach(x=>{const cur=x.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)+Number(x.amount||0);});
+    $('finPayables').textContent = Object.entries(dueBy).filter(([,v])=>v>0.005).map(([cur,v])=>money(v,cur)).join(' · ')||money(0);
   }
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
     ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm','manualJournalForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
-    if (owner) { ensureAccounts(); syncSalesJournals(); }
+    if (owner) { ensureAccounts(); syncSalesJournals(); syncCreditJournals(); }
     renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
@@ -383,7 +407,8 @@
     render();
   }
   document.addEventListener('sl:ready', bind);
-  document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') syncSalesJournals(); renderAccounting(); });
+  document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') { syncSalesJournals(); syncCreditJournals(); } renderAccounting(); });
+  document.addEventListener('sl:creditPersisted', () => { if (SL()?.account()?.role !== 'staff') syncCreditJournals(); renderAccounting(); });
   document.addEventListener('sl:data', render);
   document.addEventListener('sl:account', render);
   document.addEventListener('sl:branch', render);
