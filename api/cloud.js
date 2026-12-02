@@ -473,6 +473,22 @@ const lockedOut = async (username, ip) => {
 };
 const noteFailure = (username, ip) => Promise.all([rateCount('u:' + username, LOCK_WINDOW, 'increment'), rateCount('ip:' + ip, LOCK_WINDOW, 'increment')]);
 const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+async function saveSubscriptionAuthorization(tx, workspaceId) {
+  const metadata=tx?.metadata||{}, auth=tx?.authorization||{};
+  if (!(metadata.autoRenew===true || metadata.autoRenew==='true') || auth.reusable!==true || !auth.authorization_code) return false;
+  const ws=await sb(WS+'?select=paid_until&id=eq.'+encodeURIComponent(workspaceId));
+  const nextPaymentAt=ws[0]?.paid_until || new Date(Date.now()+30*86400000).toISOString();
+  await sb('dc_subscriptions?on_conflict=workspace_id',{
+    method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify({workspace_id:workspaceId,customer_email:String(tx.customer?.email||tx.email||'').toLowerCase(),
+      authorization_code:String(auth.authorization_code),last4:String(auth.last4||''),brand:String(auth.brand||''),
+      bank:String(auth.bank||''),exp_month:String(auth.exp_month||''),exp_year:String(auth.exp_year||''),
+      amount_kobo:Number(tx.amount||0),next_payment_at:nextPaymentAt,status:'active',attempt_count:0,
+      last_reference:String(tx.reference||''),updated_at:new Date().toISOString()})
+  });
+  return true;
+}
+
 async function paystackVerifyAndActivate(reference, expectedWorkspaceId) {
   const secret = process.env.PAYSTACK_SECRET_KEY;
   if (!secret) throw new Error('Paystack is not configured.');
@@ -488,6 +504,10 @@ async function paystackVerifyAndActivate(reference, expectedWorkspaceId) {
     p_reference: String(reference), p_transaction_id: String(tx.id), p_workspace_id: String(expectedWorkspaceId),
     p_amount_kobo: Number(tx.amount), p_paid_at: tx.paid_at || tx.transaction_date || new Date().toISOString()
   }) });
+  if (tx.metadata.autoRenew===true || tx.metadata.autoRenew==='true') {
+    try { await saveSubscriptionAuthorization(tx,expectedWorkspaceId); }
+    catch(e) { console.warn('auto-renew authorization was not saved:',e.message); }
+  }
   return { ok: true, reference: String(reference), paidAt: tx.paid_at || tx.transaction_date || null, activation: result };
 }
 
@@ -619,7 +639,7 @@ async function handler(req, res) {
       const init = await fetch('https://api.paystack.co/transaction/initialize', {
         method: 'POST', headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, amount: amountKobo, currency: 'NGN', reference, callback_url: callback,
-          metadata: { workspaceId: ws.id, months, users, product: 'StockLedger subscription' } }),
+          metadata: { workspaceId: ws.id, months, users, autoRenew: body.autoRenew===true, product: 'StockLedger subscription' } }),
         signal: AbortSignal.timeout(12000)
       });
       const payload = await init.json().catch(() => ({}));
@@ -631,6 +651,19 @@ async function handler(req, res) {
       if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only a business owner can verify this subscription.');
       try { return send(res, 200, await paystackVerifyAndActivate(body.reference, ws.id)); }
       catch (e) { return fail(res, 400, 'PAYMENT_NOT_VERIFIED', e.message || 'Payment verification failed.'); }
+    }
+
+    if (action === 'getAutoRenewStatus') {
+      if (!isOwner || role === 'superadmin') return fail(res,403,'FORBIDDEN','Only the business owner can view renewal settings.');
+      const rows=await sb('dc_subscriptions?select=status,next_payment_at,last4,brand,bank,exp_month,exp_year,attempt_count&workspace_id=eq.'+enc(ws.id));
+      return send(res,200,{ok:true,subscription:rows[0]||null});
+    }
+
+    if (action === 'cancelAutoRenew') {
+      if (!isOwner || role === 'superadmin') return fail(res,403,'FORBIDDEN','Only the business owner can cancel automatic renewal.');
+      await sb('dc_subscriptions?workspace_id=eq.'+enc(ws.id),{method:'PATCH',headers:{Prefer:'return=minimal'},
+        body:JSON.stringify({status:'cancelled',authorization_code:null,updated_at:new Date().toISOString()})});
+      return send(res,200,{ok:true,cancelled:true});
     }
 
     if (action === 'listCompanies') {
