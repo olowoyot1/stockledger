@@ -302,8 +302,32 @@ function hit(key, windowMs) {
   return b.n;
 }
 const peek = (key, windowMs) => { const b = buckets.get(key); return b && Date.now() - b.t < windowMs ? b.n : 0; };
-const lockedOut = (username, ip) => peek('u:' + username, LOCK_WINDOW) >= 5 || peek('ip:' + ip, LOCK_WINDOW) >= 40;
-const noteFailure = (username, ip) => { hit('u:' + username, LOCK_WINDOW); hit('ip:' + ip, LOCK_WINDOW); };
+const rateKey = key => crypto.createHash('sha256').update('stockledger-rate-v1:' + String(key)).digest('hex');
+let rateRpcUnavailable = false;
+async function rateCount(key, windowMs, mode = 'peek') {
+  const hashed = rateKey(key);
+  try {
+    const rows = await sb('rpc/dc_rate_limit', { method: 'POST', body: JSON.stringify({
+      p_key: hashed, p_window_seconds: Math.ceil(windowMs / 1000),
+      p_increment: mode === 'increment', p_reset: mode === 'reset'
+    }) });
+    const value = Array.isArray(rows) ? rows[0] : rows;
+    const count = Number(value);
+    if (Number.isFinite(count)) return count;
+    throw new Error('Unexpected rate-limit RPC response');
+  } catch (e) {
+    if (!rateRpcUnavailable) console.warn('[cloud] distributed rate limit unavailable; using per-instance fallback until dc_rate_limit SQL migration is applied:', e?.message || e);
+    rateRpcUnavailable = true;
+    if (mode === 'reset') { buckets.delete(key); return 0; }
+    return mode === 'increment' ? hit(key, windowMs) : peek(key, windowMs);
+  }
+}
+const lockedOut = async (username, ip) => {
+  const [userCount, ipCount] = await Promise.all([rateCount('u:' + username, LOCK_WINDOW), rateCount('ip:' + ip, LOCK_WINDOW)]);
+  return userCount >= 5 || ipCount >= 40;
+};
+const noteFailure = (username, ip) => Promise.all([rateCount('u:' + username, LOCK_WINDOW, 'increment'), rateCount('ip:' + ip, LOCK_WINDOW, 'increment')]);
+const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
 const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
 
 /* ------------------------------------------------------------------ */
@@ -369,7 +393,7 @@ async function handler(req, res) {
 
     /* ---------- unauthenticated ---------- */
     if (action === 'signup') {
-      if (hit('su:' + ip, 3600000) > 10) return fail(res, 429, 'RATE_LIMITED', 'Too many attempts. Try again later.');
+      if (await rateCount('su:' + ip, 3600000, 'increment') > 10) return fail(res, 429, 'RATE_LIMITED', 'Too many attempts. Try again later.');
       const businessName = text(String(body.businessName || '').trim(), 80);
       const username = norm(body.username), password = String(body.password || '');
       if (businessName.length < 2) return fail(res, 400, 'BUSINESS_NAME', 'Enter your business name (2–80 characters).');
@@ -391,11 +415,11 @@ async function handler(req, res) {
     if (action === 'login') {
       const username = norm(body.username), password = String(body.password || '');
       if (!validUsername(username) || !password || password.length > 128) return fail(res, 401, 'LOGIN_INVALID', 'Invalid login or password');
-      if (lockedOut(username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
+      if (await lockedOut(username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
       const p = await findPrincipal(username);
       const ok = await verifyPin(password, p.hash || DUMMY_HASH); // always do the work: no user-enumeration timing signal
-      if (!p.ws || !ok) { noteFailure(username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Invalid login or password'); }
-      buckets.delete('u:' + username);
+      if (!p.ws || !ok) { await noteFailure(username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Invalid login or password'); }
+      await rateCount('u:' + username, LOCK_WINDOW, 'reset');
       let hash = p.hash;
       if (LEGACY_SHA256.test(hash)) { // upgrade unsalted legacy hashes on successful login
         try {
