@@ -78,6 +78,7 @@
     <div class="brand-row"><img class="brand-logo" src="/logo.png" alt="" width="44" height="44"><div><div class="brand" id="brandName" data-i18n="app.brand">My Business</div><div class="subtitle" data-i18n="app.subtitle">Sales &amp; Stock Control</div></div></div>
     <div class="top-actions">
       <label class="lang-picker"><span class="sr-only" data-i18n="lang.label">Language</span><select data-lang-select aria-label="Language" data-i18n-aria="lang.label"></select></label>
+      <label class="branch-picker"><span class="sr-only">Active branch</span><select id="activeBranchSelect" aria-label="Active branch"></select></label>
       <span id="userDisplay" class="user-pill"></span>
       <button id="logoutBtn" class="btn btn-light" type="button" data-i18n="common.logout">Logout</button>
     </div>
@@ -194,6 +195,14 @@
         <div class="metric"><span>Expenses this month</span><strong id="finExpenses">₦0</strong></div>
         <div class="metric"><span>Net cash movement</span><strong id="finCashNet">₦0</strong></div>
         <div class="metric"><span>Supplier balances</span><strong id="finPayables">₦0</strong></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Branches / locations</h3><span class="muted">Stock, purchases and expenses are separated by branch.</span></div>
+        <form id="branchForm" class="stack-form">
+          <label><span>New branch name</span><input id="branchName" required maxlength="80" placeholder="e.g. Ikeja Outlet"></label>
+          <button class="btn btn-primary" type="submit">Add branch</button>
+        </form>
+        <div id="branchList"></div>
       </div>
       <div class="two-col">
         <div class="panel">
