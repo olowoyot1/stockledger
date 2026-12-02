@@ -79,18 +79,37 @@
       list.map(b => '<tr><td>' + esc(b.name) + '</td><td>' + Object.keys((read(keys().branchDays,{}) || {})[b.id] || {}).length + '</td><td>' + inBranch(purchases(),b.id).length + '</td><td>' + inBranch(expenses(),b.id).length + '</td><td>' + (b.id===activeBranch() ? '<b>Active</b>' : '<button class="btn branch-switch" type="button" data-branch="' + esc(b.id) + '">Switch</button>') + '</td></tr>').join('') +
       '</tbody></table></div>';
   }
+  function supplierDueByCurrency(supplierId) {
+    const due = {};
+    inBranch(purchases()).filter(p => p.supplierId === supplierId && p.status === 'unpaid').forEach(p => {
+      const currency = p.currency || 'NGN'; due[currency] = (due[currency] || 0) + Number(p.amount || 0);
+    });
+    inBranch(supplierPayments()).filter(p => p.supplierId === supplierId).forEach(p => {
+      const currency = p.currency || 'NGN'; due[currency] = (due[currency] || 0) - Number(p.amount || 0);
+    });
+    return Object.fromEntries(Object.entries(due).map(([currency, amount]) => [currency, Math.max(0, amount)]));
+  }
+  function renderSupplierPaymentCurrencies() {
+    const supplierId = $('supplierPayee').value, due = supplierDueByCurrency(supplierId);
+    const options = Object.entries(due).filter(([, amount]) => amount > 0.005)
+      .map(([currency]) => '<option value="' + esc(currency) + '">' + esc(currency) + '</option>').join('');
+    $('supplierPaymentCurrency').innerHTML = options || '<option value="">No outstanding balance</option>';
+    $('supplierPaymentCurrency').disabled = !options;
+    const currency = $('supplierPaymentCurrency').value, amount = due[currency] || 0;
+    $('supplierPaymentBalance').textContent = currency ? 'Outstanding balance: ' + money(amount, currency) : 'No outstanding supplier balance in this branch.';
+    $('supplierPaymentAmount').setAttribute('max', amount > 0 ? String(amount) : '');
+  }
   function renderSuppliers() {
     const list = suppliers();
     const supplierOptions = '<option value="">Choose supplier</option>' + list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
     $('purchaseSupplier').innerHTML = supplierOptions; $('supplierPayee').innerHTML = supplierOptions;
     $('supplierList').innerHTML = list.length ? '<div class="table-wrap"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Balance</th></tr></thead><tbody>' +
       list.map(s => {
-        const dueBy={};
-        inBranch(purchases()).filter(p=>p.supplierId===s.id && p.status==='unpaid').forEach(p=>{const cur=p.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)+Number(p.amount||0);});
-        inBranch(supplierPayments()).filter(p=>p.supplierId===s.id).forEach(p=>{const cur=p.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)-Number(p.amount||0);});
-        const dueText=Object.entries(dueBy).filter(([,v])=>v>0.005).map(([cur,v])=>money(v,cur)).join(' · ') || money(0);
+        const dueText = Object.entries(supplierDueByCurrency(s.id)).filter(([, amount]) => amount > 0.005)
+          .map(([currency, amount]) => money(amount, currency)).join(' · ') || money(0);
         return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.phone || '') + '</td><td>' + dueText + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="muted">No suppliers added yet.</p>';
+    renderSupplierPaymentCurrencies();
   }
   function renderProductOptions() {
     const ps = products();
@@ -394,16 +413,20 @@
         e.target.reset(); $('manualJournalDate').value=SL().today(); render(); notify('Balanced journal posted.');
       } catch(err) { notify(err.message || 'Could not post journal.'); }
     });
+    $('supplierPayee').addEventListener('change', renderSupplierPaymentCurrencies);
+    $('supplierPaymentCurrency').addEventListener('change', renderSupplierPaymentCurrencies);
     $('supplierPaymentForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
       const supplier=suppliers().find(s=>s.id===$('supplierPayee').value), amount=Number($('supplierPaymentAmount').value);
+      const currency=$('supplierPaymentCurrency').value || 'NGN';
       if(!supplier || !(amount>0)) return notify('Choose a supplier and enter a payment amount.');
-      const due=Math.max(0,inBranch(purchases()).filter(p=>p.supplierId===supplier.id && p.status==='unpaid' && (p.currency||'NGN')==='NGN').reduce((n,p)=>n+Number(p.amount||0),0)-inBranch(supplierPayments()).filter(p=>p.supplierId===supplier.id && (p.currency||'NGN')==='NGN').reduce((n,p)=>n+Number(p.amount||0),0));
-      if(amount>due+0.01) return notify('Payment exceeds this supplier’s outstanding balance of '+money(due)+'.');
-      const stamp=now(), method=$('supplierPaymentMethod').value, record={id:id('SPAY'),kind:'supplierPayment',date:dateVal('supplierPaymentDate'),branchId:activeBranch(),supplierId:supplier.id,name:supplier.name,amount,currency:'NGN',paymentMethod:method,reference:$('supplierPaymentRef').value.trim(),status:'paid',createdAt:stamp,updatedAt:stamp};
+      const due=supplierDueByCurrency(supplier.id)[currency] || 0;
+      if(!(due>0.005)) return notify('This supplier has no outstanding balance in '+currency+'.');
+      if(amount>due+0.005) return notify('Payment exceeds this supplier’s outstanding balance of '+money(due,currency)+'.');
+      const stamp=now(), method=$('supplierPaymentMethod').value, record={id:id('SPAY'),kind:'supplierPayment',date:dateVal('supplierPaymentDate'),branchId:activeBranch(),supplierId:supplier.id,name:supplier.name,amount,currency,paymentMethod:method,reference:$('supplierPaymentRef').value.trim(),status:'paid',createdAt:stamp,updatedAt:stamp};
       const all=supplierPayments(); all.push(record); write(keys().supplierPayments,all);
-      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,branchId:activeBranch(),name:'Supplier payment — '+supplier.name,amount,direction:'out',paymentMethod:method,reference:record.reference,sourceId:record.id,createdAt:stamp,updatedAt:stamp}); write(keys().cash,cash);
-      const currency='NGN', lines=[journalLine('2000',amount,0,currency),journalLine(cashCode(method),0,amount,currency)];
+      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,branchId:activeBranch(),name:'Supplier payment — '+supplier.name,amount,currency,direction:'out',paymentMethod:method,reference:record.reference,sourceId:record.id,createdAt:stamp,updatedAt:stamp}); write(keys().cash,cash);
+      const lines=[journalLine('2000',amount,0,currency),journalLine(cashCode(method),0,amount,currency)];
       postJournal('SPAY-'+record.id,record.date,'Supplier payment — '+supplier.name,'supplierPayment',record.id,activeBranch(),lines);
       e.target.reset(); $('supplierPaymentDate').value=SL().today(); render(); notify('Supplier payment recorded and payable reduced.');
     });
