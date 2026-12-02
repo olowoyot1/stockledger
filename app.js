@@ -633,11 +633,38 @@
     const msg = $('companiesMessage'), body = $('companiesBody'), btn = $('refreshCompaniesBtn');
     btn.disabled = true; msg.textContent = t('co.loading');
     try {
-      const out = await api('listCompanies'), list = out.companies || [];
-      body.innerHTML = list.map(c => { const expiry = c.plan === 'active' ? c.paid_until : c.trial_ends_at; const expiryLabel = expiry ? fd(String(expiry).slice(0, 10)) : 'No expiry'; return '<tr><td><b>' + esc(c.business_name) + '</b></td><td>' + esc(c.username) + '</td><td>' + esc(c.plan) + '</td><td>' + Number(c.staffCount || 0) + '</td><td>' + esc(fd(String(c.created_at || '').slice(0, 10))) + '</td><td><div class="btn-group"><button class="btn btn-light co-extend" type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.business_name) + '">Extend</button><button class="btn btn-danger co-delete" type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.business_name) + '">Delete</button><small class="muted">Expires: ' + esc(expiryLabel) + '</small></div></td></tr>'; }).join('')
-        || '<tr><td colspan="6" class="muted">' + th('co.none') + '</td></tr>';
+      const out = await api('listCompanies'), list = out.companies || [], summary=out.summary || {};
+      $('companySummary').innerHTML = [
+        ['Companies',summary.companyCount||0],['Active subscriptions',summary.activeCount||0],['Trials',summary.trialCount||0],
+        ['Expired',summary.expiredCount||0],['Verified subscription revenue',money(Number(summary.paidRevenueKobo||0)/100,'NGN')]
+      ].map(([label,value])=>'<div class="metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('');
+      body.innerHTML = list.map(c => { const expiry = c.plan === 'active' ? c.paid_until : c.trial_ends_at; const expiryLabel = expiry ? fd(String(expiry).slice(0, 10)) : 'No expiry'; return '<tr><td><b>' + esc(c.business_name) + '</b></td><td>' + esc(c.username) + '</td><td>' + esc(c.plan) + '<small class="muted">Expires: ' + esc(expiryLabel) + '</small></td><td>' + Number(c.staffCount || 0) + '</td><td>' + esc(fd(String(c.created_at || '').slice(0, 10))) + '</td><td><button class="btn btn-light co-payments" type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.business_name) + '">' + Number(c.paymentCount||0) + ' payments · ' + money(Number(c.paidTotalKobo||0)/100,'NGN') + '</button></td><td><div class="btn-group"><button class="btn btn-light co-extend" type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.business_name) + '">Extend</button><button class="btn btn-danger co-delete" type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.business_name) + '">Delete</button></div></td></tr>'; }).join('')
+        || '<tr><td colspan="7" class="muted">' + th('co.none') + '</td></tr>';
       msg.textContent = list.length === 1 ? t('co.one') : t('co.many', { n: list.length });
     } catch (e) { body.innerHTML = ''; msg.textContent = SLAuth.errorText(e); } finally { btn.disabled = false; }
+  }
+
+  async function loadCompanyPayments(companyId,name) {
+    const msg=$('companyPaymentsMessage'), table=$('companyPaymentsTable');
+    $('companyPaymentsTitle').textContent=name; msg.textContent='Loading payment history…';
+    try {
+      const out=await api('companyPayments',{companyId}), rows=out.payments||[];
+      table.innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Amount</th><th>Months</th><th>Status</th><th>Transaction ID</th></tr></thead><tbody>'+
+        (rows.map(p=>'<tr><td>'+esc(fd(String(p.paid_at||p.created_at||'').slice(0,10)))+'</td><td>'+esc(p.reference)+'</td><td>'+money(Number(p.amount_kobo||0)/100,'NGN')+'</td><td>'+Number(p.months||0)+'</td><td>'+esc(p.status)+'</td><td>'+esc(p.transaction_id||'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="muted">No payment records found.</td></tr>')+'</tbody></table></div>';
+      msg.textContent=rows.length+' payment record(s).';
+    } catch(e) { table.innerHTML=''; msg.textContent=SLAuth.errorText(e); }
+  }
+
+  async function loadAuditLogs() {
+    const msg=$('auditMessage'), table=$('auditTable');
+    if(!msg||!table) return;
+    msg.textContent='Loading activity…';
+    try {
+      const out=await api('listAuditLogs'), logs=out.logs||[];
+      table.innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Actor</th><th>Action</th><th>Business ID</th><th>Details</th></tr></thead><tbody>'+
+        (logs.map(x=>'<tr><td>'+esc(fd(String(x.created_at||'').slice(0,10)))+'</td><td>'+esc(x.actor||'')+'</td><td>'+esc(x.action||'')+'</td><td>'+esc(x.workspace_id||x.actor_workspace_id||'')+'</td><td><code>'+esc(JSON.stringify(x.details||{}))+'</code></td></tr>').join('')||'<tr><td colspan="5" class="muted">No activity logs found.</td></tr>')+'</tbody></table></div>';
+      msg.textContent=logs.length+' recent event(s).';
+    } catch(e) { table.innerHTML=''; msg.textContent=SLAuth.errorText(e); }
   }
 
   async function createCompany(e) {
@@ -652,9 +679,10 @@
   }
 
   async function companyAction(e) {
-    const extend = e.target.closest('.co-extend'), remove = e.target.closest('.co-delete');
-    if (!extend && !remove) return;
-    const id = (extend || remove).dataset.id, name = (extend || remove).dataset.name;
+    const extend = e.target.closest('.co-extend'), remove = e.target.closest('.co-delete'), payments = e.target.closest('.co-payments');
+    if (!extend && !remove && !payments) return;
+    const id = (extend || remove || payments).dataset.id, name = (extend || remove || payments).dataset.name;
+    if (payments) { await loadCompanyPayments(id,name); return; }
     if (extend) {
       const raw = prompt('How many months should ' + name + ' be extended? Enter 1–60.', '1');
       if (raw === null) return;
@@ -676,7 +704,7 @@
     flush(); ui.tab = n; saveUI();
     document.querySelectorAll('.nav-btn').forEach(x => { const on = x.dataset.tab === n; x.classList.toggle('active', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     document.querySelectorAll('.tab-section').forEach(x => x.classList.toggle('active', x.id === n));
-    if (n === 'sales') sales(); if (n === 'products') prod(); if (n === 'reports') reports(); if (n === 'analytics') analytics(); if (n === 'companies') loadCompanies();
+    if (n === 'sales') sales(); if (n === 'products') prod(); if (n === 'reports') reports(); if (n === 'analytics') analytics(); if (n === 'companies') { loadCompanies(); loadAuditLogs(); }
     document.dispatchEvent(new CustomEvent('sl:tab', { detail: n }));
   }
 
@@ -975,6 +1003,7 @@
     $('generateReportBtn').addEventListener('click', custom);
     $('analyticsRange').addEventListener('change', analytics);
     $('refreshCompaniesBtn').addEventListener('click', loadCompanies);
+    $('refreshAuditBtn').addEventListener('click', loadAuditLogs);
     $('companyCreateForm').addEventListener('submit', createCompany);
     $('companiesBody').addEventListener('click', companyAction);
 
