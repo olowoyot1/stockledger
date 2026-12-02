@@ -177,7 +177,7 @@ const cleanDebtor = d => isObj(d) && text(d.id, 80)
 const cleanCreditSale = s => isObj(s) && text(s.id, 80) && text(s.debtorId, 80)
   ? { id: text(s.id, 80), date: isDate(s.date) ? s.date : '', branchId: text(s.branchId, 80) || 'MAIN', debtorId: text(s.debtorId, 80),
       items: list(s.items, i => isObj(i) ? { productId: text(i.productId, 64), name: text(i.name, 120), qty: amount(i.qty), unitPrice: amount(i.unitPrice), total: amount(i.total) } : null, 50),
-      currency: /^[A-Z]{3}$/.test(String(s.currency||'')) ? String(s.currency) : 'NGN', netAmount: amount(s.netAmount), taxAmount: amount(s.taxAmount), taxRate: Math.max(0,Math.min(100,amount(s.taxRate))), total: amount(s.total), paid: amount(s.paid), dueDate: isDate(s.dueDate) ? s.dueDate : '', notes: text(s.notes, 500), createdAt: stamp(s.createdAt), updatedAt: stamp(s.updatedAt) }
+      currency: /^[A-Z]{3}$/.test(String(s.currency||'')) ? String(s.currency) : 'NGN', netAmount: amount(s.netAmount), taxAmount: amount(s.taxAmount), taxRate: Math.max(0,Math.min(100,amount(s.taxRate))), batchAllocations: list(s.batchAllocations, a => isObj(a) ? { batchId: text(a.batchId,80), qty: amount(a.qty) } : null, 100), total: amount(s.total), paid: amount(s.paid), dueDate: isDate(s.dueDate) ? s.dueDate : '', notes: text(s.notes, 500), createdAt: stamp(s.createdAt), updatedAt: stamp(s.updatedAt) }
   : null;
 const cleanPayment = p => isObj(p) && text(p.id, 80) && text(p.debtorId, 80)
   ? { id: text(p.id, 80), date: isDate(p.date) ? p.date : '', branchId: text(p.branchId, 80) || 'MAIN', debtorId: text(p.debtorId, 80), currency: /^[A-Z]{3}$/.test(String(p.currency||'')) ? String(p.currency) : 'NGN', amount: amount(p.amount), method: text(p.method, 30), reference: text(p.reference, 120), notes: text(p.notes, 500), createdAt: stamp(p.createdAt), updatedAt: stamp(p.updatedAt) }
@@ -187,7 +187,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (!isObj(r) || !text(r.id, 80)) return null;
   const out = { id: text(r.id, 80), kind, date: isDate(r.date) ? r.date : '',
     name: text(r.name, 160), reference: text(r.reference, 100), receiptNumber: text(r.receiptNumber, 100), notes: text(r.notes, 500),
-    amount: amount(r.amount), subtotal: amount(r.subtotal), inventoryAmount: amount(r.inventoryAmount), taxAmount: amount(r.taxAmount), taxRate: Math.max(0,Math.min(100,amount(r.taxRate))), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
+    amount: amount(r.amount), subtotal: amount(r.subtotal), inventoryAmount: amount(r.inventoryAmount), taxAmount: amount(r.taxAmount), taxRate: Math.max(0,Math.min(100,amount(r.taxRate))), remainingBaseQty: amount(r.remainingBaseQty), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
     status: ['draft','posted','void','paid','unpaid','matched','pending'].includes(r.status) ? r.status : 'posted',
     createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) };
   if (r.supplierId) out.supplierId = text(r.supplierId, 80);
@@ -214,7 +214,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (r.dueDate && isDate(r.dueDate)) out.dueDate = r.dueDate;
   if (Array.isArray(r.lines)) out.lines = list(r.lines, l => isObj(l) ? {
     productId: text(l.productId, 64), description: text(l.description, 160),
-    qty: amount(l.qty), baseQty: amount(l.baseQty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), unitPrice: amount(l.unitPrice), taxRate: Math.max(0,Math.min(100,amount(l.taxRate))), taxAmount: amount(l.taxAmount), total: amount(l.total)
+    qty: amount(l.qty), baseQty: amount(l.baseQty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), unitPrice: amount(l.unitPrice), taxRate: Math.max(0,Math.min(100,amount(l.taxRate))), taxAmount: amount(l.taxAmount), total: amount(l.total), batchAllocations: list(l.batchAllocations, a => isObj(a) ? { batchId: text(a.batchId,80), qty: amount(a.qty) } : null, 100)
   } : null, 1000);
   return out;
 };
