@@ -207,6 +207,34 @@ const cleanLedgerRecord = (r, kind) => {
   } : null, 1000);
   return out;
 };
+function cleanBranchDayMaps(value) {
+  const out = {};
+  if (!isObj(value)) return out;
+  for (const [branchId, records] of Object.entries(value).slice(0, 500)) {
+    const id = text(branchId, 64);
+    if (!id || !isObj(records)) continue;
+    const days = {};
+    for (const [date, day] of Object.entries(records).slice(0, 4000)) {
+      if (!isDate(date)) continue;
+      const clean = cleanDay(date, day);
+      if (clean) days[date] = clean;
+    }
+    out[id] = days;
+  }
+  return out;
+}
+function cleanBranchTombstones(value) {
+  const out = {};
+  if (!isObj(value)) return out;
+  for (const [branchId, records] of Object.entries(value).slice(0, 500)) {
+    const id = text(branchId, 64);
+    if (!id || !isObj(records)) continue;
+    const dates = {};
+    for (const [date, at] of Object.entries(records).slice(0, 4000)) if (isDate(date) && stamp(at)) dates[date] = stamp(at);
+    out[id] = dates;
+  }
+  return out;
+}
 function cleanState(data) {
   const days = {};
   if (isObj(data?.days)) {
@@ -222,11 +250,17 @@ function cleanState(data) {
       if (isDate(date) && stamp(at)) deletedDays[date] = stamp(at);
     }
   }
+  const branchDays = cleanBranchDayMaps(data?.branchDays);
+  if (!branchDays.MAIN) branchDays.MAIN = days;
+  const branchDeletedDays = cleanBranchTombstones(data?.branchDeletedDays);
+  if (!branchDeletedDays.MAIN) branchDeletedDays.MAIN = deletedDays;
   return {
     products: list(data?.products, cleanProduct, 5000),
     deletedProductIds: [...new Set(list(data?.deletedProductIds, id => text(id, 64) || null, 5000))],
-    days,
-    deletedDays,
+    days: branchDays.MAIN || days,
+    deletedDays: branchDeletedDays.MAIN || deletedDays,
+    branchDays,
+    branchDeletedDays,
     debtors: list(data?.debtors, cleanDebtor, 5000),
     creditSales: list(data?.creditSales, cleanCreditSale, 100000),
     payments: list(data?.payments, cleanPayment, 100000),
@@ -282,12 +316,27 @@ function mergeState(remoteData, incomingData) {
     else if (days[date]) delete deletedDays[date]; // superseded by a newer re-creation
   }
 
+  const branchIds = new Set([...Object.keys(remote.branchDays), ...Object.keys(incoming.branchDays), ...Object.keys(remote.branchDeletedDays), ...Object.keys(incoming.branchDeletedDays), 'MAIN']);
+  const branchDays = {}, branchDeletedDays = {};
+  for (const branchId of branchIds) {
+    const tombs = { ...(remote.branchDeletedDays[branchId] || {}) };
+    for (const [date, at] of Object.entries(incoming.branchDeletedDays[branchId] || {})) if (!tombs[date] || at > tombs[date]) tombs[date] = at;
+    const merged = { ...(remote.branchDays[branchId] || {}) };
+    for (const [date, next] of Object.entries(incoming.branchDays[branchId] || {})) if (!merged[date] || dayTime(next) >= dayTime(merged[date])) merged[date] = next;
+    for (const [date, at] of Object.entries(tombs)) {
+      if (merged[date] && Date.parse(at) >= dayTime(merged[date])) delete merged[date];
+      else if (merged[date]) delete tombs[date];
+    }
+    branchDays[branchId] = merged; branchDeletedDays[branchId] = tombs;
+  }
   const deleted = new Set([...remote.deletedProductIds, ...incoming.deletedProductIds]);
   return {
     products: mergeById(remote.products, incoming.products).filter(p => !deleted.has(String(p.id))),
     deletedProductIds: [...deleted],
-    days,
-    deletedDays,
+    days: branchDays.MAIN || days,
+    deletedDays: branchDeletedDays.MAIN || deletedDays,
+    branchDays,
+    branchDeletedDays,
     debtors: mergeVersionedById(remote.debtors, incoming.debtors),
     creditSales: mergeVersionedById(remote.creditSales, incoming.creditSales),
     payments: mergeVersionedById(remote.payments, incoming.payments),
@@ -395,7 +444,7 @@ async function paystackVerifyAndActivate(reference, expectedWorkspaceId) {
 const send = (res, status, body) => res.status(status).json(body);
 const fail = (res, status, code, error, extra = {}) => send(res, status, { error, code, ...extra });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const emptyState = () => ({ products: [], deletedProductIds: [], days: {}, deletedDays: {}, debtors: [], creditSales: [], payments: [], suppliers: [], purchases: [], expenses: [], cashEntries: [], branches: [], resetAt: '' });
+const emptyState = () => ({ products: [], deletedProductIds: [], days: {}, deletedDays: {}, branchDays: { MAIN: {} }, branchDeletedDays: { MAIN: {} }, debtors: [], creditSales: [], payments: [], suppliers: [], purchases: [], expenses: [], cashEntries: [], branches: [], resetAt: '' });
 
 async function usernameTaken(u) {
   return (await sb(WS + '?username=eq.' + enc(u) + '&select=id')).length > 0 || (await sb(MEM + '?username=eq.' + enc(u) + '&select=id')).length > 0;
