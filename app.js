@@ -10,7 +10,8 @@
   // Storage keys keep their legacy names so existing installs keep their data.
   const KEYS = { products: 'dc_products_v3', days: 'dc_days_v3', deleted: 'dc_deleted_products_v1', deletedDays: 'dc_deleted_days_v1', epoch: 'dc_reset_epoch_v1',
     debtors: 'dc_debtors_v1', credit: 'dc_credit_sales_v1', payments: 'dc_debtor_payments_v1',
-    suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1', account: 'dc_account' };
+    suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1',
+    branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
   const CATS = ['Drinks', 'Snacks', 'Bread', 'Akara'];
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024, MAX_IMPORT_ROWS = 5000, MAX_RANGE_DAYS = 1830;
@@ -51,6 +52,11 @@
   let deletedProductIds = read(KEYS.deleted, []); if (!Array.isArray(deletedProductIds)) deletedProductIds = [];
   let days = read(KEYS.days, {}); if (!days || typeof days !== 'object' || Array.isArray(days)) days = {};
   let deletedDays = read(KEYS.deletedDays, {}); if (!deletedDays || typeof deletedDays !== 'object' || Array.isArray(deletedDays)) deletedDays = {};
+  let activeBranchId = localStorage.getItem('sl_active_branch_v1') || 'MAIN';
+  let branchDays = read(KEYS.branchDays, {}); if (!branchDays || typeof branchDays !== 'object' || Array.isArray(branchDays)) branchDays = {};
+  let branchDeletedDays = read(KEYS.branchDeletedDays, {}); if (!branchDeletedDays || typeof branchDeletedDays !== 'object' || Array.isArray(branchDeletedDays)) branchDeletedDays = {};
+  if (!branchDays[activeBranchId]) branchDays[activeBranchId] = days; else days = branchDays[activeBranchId];
+  if (!branchDeletedDays[activeBranchId]) branchDeletedDays[activeBranchId] = deletedDays; else deletedDays = branchDeletedDays[activeBranchId];
   let rows = [];
   let ui = (() => { try { return JSON.parse(sessionStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
   const saveUI = () => { try { sessionStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch { /* ignore */ } };
@@ -164,7 +170,8 @@
       do {
         cloud.queued = false; passes++;
         try {
-          const saved = await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
+          branchDays[activeBranchId] = days; branchDeletedDays[activeBranchId] = deletedDays;
+          const saved = await api('push', { products, days: branchDays.MAIN || {}, deletedProductIds, deletedDays: branchDeletedDays.MAIN || {}, branchDays, branchDeletedDays, resetAt: read(KEYS.epoch, ''),
             debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
             suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
             cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []),
