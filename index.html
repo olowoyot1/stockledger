@@ -227,6 +227,8 @@
             <label><span>Payment status</span><select id="purchaseStatus"><option value="paid">Paid</option><option value="unpaid">Unpaid / credit</option></select></label>
             <label><span>Payment method</span><select id="purchaseMethod"><option>Cash</option><option>Bank transfer</option><option>POS</option><option>Other</option></select></label>
             <label><span>Reference / invoice no.</span><input id="purchaseRef" maxlength="100"></label>
+            <label><span>Batch / lot number (optional)</span><input id="purchaseBatchNumber" maxlength="80"></label>
+            <label><span>Expiry date (optional)</span><input id="purchaseExpiryDate" type="date"></label>
             <button class="btn btn-primary" type="submit">Save purchase &amp; receive stock</button>
           </form>
         </div>
@@ -256,6 +258,32 @@
           </form>
         </div>
       </div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><h3>Transfer stock between branches</h3></div>
+          <form id="transferForm" class="stack-form">
+            <label><span>From branch</span><select id="transferFromBranch" required></select></label>
+            <label><span>To branch</span><select id="transferToBranch" required></select></label>
+            <label><span>Product</span><select id="transferProduct" required></select></label>
+            <label><span>Quantity</span><input id="transferQty" type="number" min="0.001" step="any" required></label>
+            <label><span>Unit</span><select id="transferUnit"></select></label>
+            <label><span>Reason / reference</span><input id="transferReason" maxlength="200"></label>
+            <button class="btn btn-primary" type="submit">Transfer stock</button>
+          </form>
+          <div id="transferTable"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Physical stock count</h3></div>
+          <form id="stockCountForm" class="stack-form">
+            <label><span>Product</span><select id="countProduct" required></select></label>
+            <label><span>Counted quantity (<b id="countBaseUnit">base unit</b>)</span><input id="countQty" type="number" min="0" step="any" required></label>
+            <label><span>Reason / note</span><input id="countReason" maxlength="200"></label>
+            <button class="btn btn-primary" type="submit">Save stock count</button>
+          </form>
+          <div id="adjustmentTable"></div>
+        </div>
+      </div>
+      <div class="panel table-panel"><div class="panel-head"><h3>Batch &amp; expiry register</h3><span id="expirySummary" class="muted"></span></div><div id="batchTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Recent purchases</h3></div><div id="purchaseTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Recent expenses</h3></div><div id="expenseTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Cashbook</h3></div><div id="cashTable"></div></div>

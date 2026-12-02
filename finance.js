@@ -17,6 +17,9 @@
   const purchases = () => records(keys().purchases);
   const expenses = () => records(keys().expenses);
   const cashEntries = () => records(keys().cash);
+  const transfers = () => records(keys().transfers);
+  const adjustments = () => records(keys().adjustments);
+  const batches = () => records(keys().batches);
   const products = () => records(keys().products);
   const activeBranch = () => SL().activeBranchId();
   const branchRecords = () => records(keys().branches);
@@ -29,6 +32,10 @@
     const list = branchRecords();
     $('activeBranchSelect').innerHTML = list.map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('');
     $('activeBranchSelect').value = activeBranch();
+    const branchOptions = list.map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('');
+    $('transferFromBranch').innerHTML = branchOptions; $('transferToBranch').innerHTML = branchOptions;
+    $('transferFromBranch').value = activeBranch();
+    $('transferToBranch').value = list.find(b => b.id !== activeBranch())?.id || '';
     $('branchList').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Stock records</th><th>Purchases</th><th>Expenses</th><th>Action</th></tr></thead><tbody>' +
       list.map(b => '<tr><td>' + esc(b.name) + '</td><td>' + Object.keys((read(keys().branchDays,{}) || {})[b.id] || {}).length + '</td><td>' + inBranch(purchases(),b.id).length + '</td><td>' + inBranch(expenses(),b.id).length + '</td><td>' + (b.id===activeBranch() ? '<b>Active</b>' : '<button class="btn branch-switch" type="button" data-branch="' + esc(b.id) + '">Switch</button>') + '</td></tr>').join('') +
       '</tbody></table></div>';
@@ -44,14 +51,36 @@
   }
   function renderProductOptions() {
     const ps = products();
-    $('purchaseProduct').innerHTML = '<option value="">Choose product</option>' + ps.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + ' (' + esc(p.baseUnit || 'Piece') + ')</option>').join('');
-    updateUnits();
+    const options = '<option value="">Choose product</option>' + ps.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + ' (' + esc(p.baseUnit || 'Piece') + ')</option>').join('');
+    $('purchaseProduct').innerHTML = options; $('transferProduct').innerHTML = options; $('countProduct').innerHTML = options;
+    updateUnits(); updateTransferUnits(); updateCountUnit();
   }
   function updateUnits() {
     const p = products().find(x => String(x.id) === String($('purchaseProduct').value));
     const units = Array.isArray(p?.units) && p.units.length ? p.units : [{name:p?.baseUnit || 'Piece',factor:1}];
     $('purchaseUnit').innerHTML = units.map(u => '<option value="' + esc(u.name) + '" data-factor="' + Number(u.factor || 1) + '">' + esc(u.name) + ' (' + Number(u.factor || 1) + ' ' + esc(p?.baseUnit || 'base units') + ')</option>').join('');
     if (p && Number(p.costPrice) > 0) $('purchaseUnitCost').value = p.costPrice;
+  }
+  function updateTransferUnits() {
+    const p = products().find(x => String(x.id) === String($('transferProduct').value));
+    const units = Array.isArray(p?.units) && p.units.length ? p.units : [{name:p?.baseUnit || 'Piece',factor:1}];
+    $('transferUnit').innerHTML = units.map(u => '<option value="' + esc(u.name) + '" data-factor="' + Number(u.factor || 1) + '">' + esc(u.name) + ' (' + Number(u.factor || 1) + ' ' + esc(p?.baseUnit || 'base units') + ')</option>').join('');
+  }
+  function updateCountUnit() {
+    const p = products().find(x => String(x.id) === String($('countProduct').value));
+    $('countBaseUnit').textContent = p?.baseUnit || 'base unit';
+  }
+  function renderInventoryTables() {
+    $('transferTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>From</th><th>To</th><th>Qty</th></tr></thead><tbody>' +
+      (byNewest(transfers().filter(x=>x.fromBranchId===activeBranch() || x.toBranchId===activeBranch())).slice(0,30).map(x => '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.name)+'</td><td>'+esc(branchRecords().find(b=>b.id===x.fromBranchId)?.name||'')+'</td><td>'+esc(branchRecords().find(b=>b.id===x.toBranchId)?.name||'')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td></tr>').join('') || '<tr><td colspan="5" class="muted">No transfers recorded.</td></tr>') + '</tbody></table></div>';
+    $('adjustmentTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Counted</th><th>Reason</th></tr></thead><tbody>' +
+      (byNewest(inBranch(adjustments())).slice(0,30).map(x => '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.name)+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+esc(x.reason||'')+'</td></tr>').join('') || '<tr><td colspan="4" class="muted">No stock counts recorded.</td></tr>') + '</tbody></table></div>';
+    const todayDate = SL().today(), expiring = inBranch(batches()).filter(x=>x.expiryDate).sort((a,b)=>String(a.expiryDate).localeCompare(String(b.expiryDate)));
+    const daysLeft = date => Math.ceil((new Date(date+'T00:00:00').getTime()-new Date(todayDate+'T00:00:00').getTime())/86400000);
+    const overdue = expiring.filter(x=>daysLeft(x.expiryDate)<0).length, soon = expiring.filter(x=>daysLeft(x.expiryDate)>=0 && daysLeft(x.expiryDate)<=30).length;
+    $('expirySummary').textContent = overdue+' expired · '+soon+' expiring in 30 days';
+    $('batchTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Received</th><th>Expiry</th><th>Status</th></tr></thead><tbody>' +
+      (expiring.map(x => { const left=daysLeft(x.expiryDate), status=left<0?'Expired':left<=30?'Expiring soon':'In date'; return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.batchNumber||'—')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+esc(x.expiryDate)+'</td><td>'+status+'</td></tr>'; }).join('') || '<tr><td colspan="5" class="muted">No batch expiry dates registered.</td></tr>') + '</tbody></table></div>';
   }
   function renderTables() {
     $('purchaseTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Reference</th></tr></thead><tbody>' +
@@ -74,8 +103,8 @@
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
-    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
-    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderSummary();
+    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
+    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary();
   }
   function bind() {
     if (!$('finance') || $('finance').dataset.bound) return;
@@ -104,6 +133,8 @@
       write(keys().suppliers,all); e.target.reset(); render(); notify('Supplier saved.');
     });
     $('purchaseProduct').addEventListener('change', updateUnits);
+    $('transferProduct').addEventListener('change', updateTransferUnits);
+    $('countProduct').addEventListener('change', updateCountUnit);
     $('purchaseForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
       if (dateVal('purchaseDate') !== SL().today()) return notify('For accurate stock balances, record stock receipts using today’s date. Enter older supplier invoices as expenses or contact support for a backdated adjustment.');
@@ -113,14 +144,34 @@
       const factor=Number($('purchaseUnit').selectedOptions[0]?.dataset.factor || 0), unitCost=Number($('purchaseUnitCost').value);
       if(!p||!supplier||!(qty>0)||!(factor>0)||!(unitCost>=0)) return notify('Complete the supplier, product, quantity and cost fields.');
       const total=qty*unitCost, baseQty=qty*factor, stamp=now(), status=$('purchaseStatus').value;
-      const record={id:id('PUR'),kind:'purchase',date:dateVal('purchaseDate'),branchId:activeBranch(),supplierId:supplier.id,productId:p.id,name:p.name,qty,unit,baseQty,unitCost,amount:total,currency:p.currency||'NGN',status,paymentMethod:$('purchaseMethod').value,reference:$('purchaseRef').value.trim(),createdAt:stamp,updatedAt:stamp,lines:[{productId:p.id,description:p.name,qty,unit,unitCost,total}]};
+      const batchNumber=$('purchaseBatchNumber').value.trim(), expiryDate=$('purchaseExpiryDate').value;
+      const record={id:id('PUR'),kind:'purchase',date:dateVal('purchaseDate'),branchId:activeBranch(),supplierId:supplier.id,productId:p.id,name:p.name,qty,unit,baseQty,unitCost,amount:total,currency:p.currency||'NGN',status,paymentMethod:$('purchaseMethod').value,reference:$('purchaseRef').value.trim(),batchNumber,expiryDate,createdAt:stamp,updatedAt:stamp,lines:[{productId:p.id,description:p.name,qty,unit,unitCost,total}]};
       try {
         SL().receiveStock(p.id,baseQty);
         const all=purchases(); all.push(record); write(keys().purchases,all);
+        if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
         if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
         const prod=products(); const target=prod.find(x=>String(x.id)===String(p.id)); if(target) { target.costPrice=unitCost/factor; write(keys().products,prod); }
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
       } catch(err) { notify(err.message || 'Could not record purchase.'); }
+    });
+    $('transferForm').addEventListener('submit', e => {
+      e.preventDefault(); if(!guard()) return;
+      const p=products().find(x=>String(x.id)===String($('transferProduct').value));
+      const from=$('transferFromBranch').value, to=$('transferToBranch').value;
+      const qty=Number($('transferQty').value), factor=Number($('transferUnit').selectedOptions[0]?.dataset.factor || 0);
+      if(!p || !(qty>0) || !(factor>0) || !from || !to || from===to) return notify('Choose a product, quantity and two different branches.');
+      const stamp=now(), baseQty=qty*factor, record={id:id('TRF'),kind:'transfer',date:SL().today(),productId:p.id,name:p.name,fromBranchId:from,toBranchId:to,qty,unit:$('transferUnit').value,baseQty,reason:$('transferReason').value.trim(),status:'posted',createdAt:stamp,updatedAt:stamp};
+      try { SL().transferStock(p.id,baseQty,from,to); const all=transfers(); all.push(record); write(keys().transfers,all); e.target.reset(); $('transferFromBranch').value=activeBranch(); render(); notify('Stock transfer completed.'); }
+      catch(err) { notify(err.message || 'Could not transfer stock.'); }
+    });
+    $('stockCountForm').addEventListener('submit', e => {
+      e.preventDefault(); if(!guard()) return;
+      const p=products().find(x=>String(x.id)===String($('countProduct').value)), qty=Number($('countQty').value);
+      if(!p || !Number.isFinite(qty) || qty<0) return notify('Choose a product and enter the physical count.');
+      const stamp=now(), record={id:id('ADJ'),kind:'adjustment',date:SL().today(),branchId:activeBranch(),productId:p.id,name:p.name,qty,unit:p.baseUnit||'Piece',baseQty:qty,reason:$('countReason').value.trim(),status:'posted',createdAt:stamp,updatedAt:stamp};
+      try { SL().setBranchStock(p.id,qty,activeBranch()); const all=adjustments(); all.push(record); write(keys().adjustments,all); e.target.reset(); render(); notify('Physical stock count saved.'); }
+      catch(err) { notify(err.message || 'Could not save stock count.'); }
     });
     $('expenseForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
