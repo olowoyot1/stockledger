@@ -185,6 +185,23 @@
       if(a.type==='expense') { const value=Number(line.debit||0)-Number(line.credit||0); sums[cur].expenses+=value; if(a.code==='5000') sums[cur].cogs+=value; }
     }));
     $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
+    const consolidated={};
+    journals().filter(j=>j.status!=='void' && j.date>=start && j.date<=end).forEach(j=>{
+      const branchId=j.branchId||'MAIN';
+      j.lines.forEach(line=>{
+        const a=accounts().find(x=>x.id===line.accountId); if(!a) return;
+        const cur=line.currency||'NGN', key=branchId+'|'+cur;
+        consolidated[key] ||= {branchId,currency:cur,revenue:0,cogs:0,expenses:0};
+        const s=consolidated[key], debit=Number(line.debit||0), credit=Number(line.credit||0);
+        if(a.type==='income') s.revenue+=credit-debit;
+        if(a.type==='expense') { const value=debit-credit; if(a.code==='5000') s.cogs+=value; else s.expenses+=value; }
+      });
+    });
+    const branchRows=Object.values(consolidated);
+    const totals=branchRows.reduce((s,x)=>({revenue:s.revenue+x.revenue,cogs:s.cogs+x.cogs,expenses:s.expenses+x.expenses}),{revenue:0,cogs:0,expenses:0});
+    $('branchPerformance').innerHTML='<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Currency</th><th>Revenue</th><th>COGS</th><th>Gross profit</th><th>Other expenses</th><th>Net profit</th></tr></thead><tbody>'+
+      branchRows.map(x=>'<tr><td>'+esc(branchRecords().find(b=>b.id===x.branchId)?.name||x.branchId)+'</td><td>'+esc(x.currency)+'</td><td>'+money(x.revenue,x.currency)+'</td><td>'+money(x.cogs,x.currency)+'</td><td>'+money(x.revenue-x.cogs,x.currency)+'</td><td>'+money(x.expenses,x.currency)+'</td><td>'+money(x.revenue-x.cogs-x.expenses,x.currency)+'</td></tr>').join('')+
+      '</tbody><tfoot><tr><th colspan="2">Combined totals (mixed currencies not converted)</th><th>'+money(totals.revenue)+'</th><th>'+money(totals.cogs)+'</th><th>'+money(totals.revenue-totals.cogs)+'</th><th>'+money(totals.expenses)+'</th><th>'+money(totals.revenue-totals.cogs-totals.expenses)+'</th></tr></tfoot></table></div>';
     const trial={};
     entries.forEach(j=>j.lines.forEach(line=>{
       const key=line.accountId+'|'+(line.currency||'NGN'); trial[key] ||= {accountId:line.accountId,code:line.accountCode,name:line.accountName,currency:line.currency||'NGN',debit:0,credit:0};
