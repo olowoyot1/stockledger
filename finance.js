@@ -346,6 +346,14 @@
     ['purchaseDate','expenseDate','cashDate','supplierPaymentDate','manualJournalDate'].forEach(id => { $(id).value = SL().today(); });
     $('plFrom').value = monthStart(); $('plTo').value = SL().today();
     $('runPLBtn').addEventListener('click', renderAccounting);
+    $('importBankStatementBtn').disabled=!owner;
+    $('bankStatementFile').disabled=!owner;
+    $('importBankStatementBtn').addEventListener('click', importBankStatement);
+    $('bankReconciliationTable').addEventListener('click', e=>{
+      const btn=e.target.closest('.bank-match-btn'); if(!btn) return;
+      const select=$('bankReconciliationTable').querySelector('select[data-bank-match="'+btn.dataset.id+'"]');
+      if(select?.value) matchBankLine(btn.dataset.id,select.value);
+    });
     if (!branchRecords().length) {
       write(keys().branches, [{ id: 'MAIN', name: 'Main Branch', createdAt: now(), updatedAt: now() }]);
     }
