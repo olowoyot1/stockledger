@@ -157,7 +157,7 @@
     $('expenseTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Method</th></tr></thead><tbody>' +
       (byNewest(inBranch(expenses())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + esc(e.category) + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount,e.currency||'NGN') + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No expenses recorded.</td></tr>') + '</tbody></table></div>';
     $('cashTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Direction</th><th>Description</th><th>Amount</th><th>Account</th></tr></thead><tbody>' +
-      (byNewest(inBranch(cashEntries())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + (e.direction === 'in' ? 'Money in' : 'Money out') + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount) + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No cashbook entries recorded.</td></tr>') + '</tbody></table></div>';
+      (byNewest(inBranch(cashEntries())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + (e.direction === 'in' ? 'Money in' : 'Money out') + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount,e.currency||'NGN') + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No cashbook entries recorded.</td></tr>') + '</tbody></table></div>';
   }
   function syncSalesJournals() {
     const branchId=activeBranch();
@@ -505,19 +505,21 @@
     $('expenseForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
       const amount=Number($('expenseAmount').value); if(!(amount>0)) return;
-      const stamp=now(), record={id:id('EXP'),kind:'expense',date:dateVal('expenseDate'),branchId:activeBranch(),category:$('expenseCategory').value,name:$('expenseName').value.trim(),amount,currency:'NGN',status:'paid',paymentMethod:$('expenseMethod').value,reference:$('expenseRef').value.trim(),createdAt:stamp,updatedAt:stamp};
+      const currency=$('expenseCurrency').value || 'NGN';
+      const stamp=now(), record={id:id('EXP'),kind:'expense',date:dateVal('expenseDate'),branchId:activeBranch(),category:$('expenseCategory').value,name:$('expenseName').value.trim(),amount,currency,status:'paid',paymentMethod:$('expenseMethod').value,reference:$('expenseRef').value.trim(),createdAt:stamp,updatedAt:stamp};
       const all=expenses(); all.push(record); write(keys().expenses,all);
-      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Expense — '+record.name,branchId:activeBranch(),amount,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash);
-      postJournal('EXP-'+record.id,record.date,'Expense — '+record.name,'expense',record.id,activeBranch(),[journalLine(expenseCode(record.category),amount,0,'NGN'),journalLine(cashCode(record.paymentMethod),0,amount,'NGN')]);
+      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Expense — '+record.name,branchId:activeBranch(),amount,currency,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash);
+      postJournal('EXP-'+record.id,record.date,'Expense — '+record.name,'expense',record.id,activeBranch(),[journalLine(expenseCode(record.category),amount,0,currency),journalLine(cashCode(record.paymentMethod),0,amount,currency)]);
       e.target.reset(); $('expenseDate').value=SL().today(); render(); notify('Expense saved.');
     });
     $('cashForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
       const amount=Number($('cashAmount').value); if(!(amount>0)) return;
-      const stamp=now(), record={id:id('CASH'),kind:'cash',date:dateVal('cashDate'),branchId:activeBranch(),name:$('cashName').value.trim(),amount,direction:$('cashDirection').value,paymentMethod:$('cashMethod').value,status:'posted',createdAt:stamp,updatedAt:stamp};
+      const currency=$('cashCurrency').value || 'NGN';
+      const stamp=now(), record={id:id('CASH'),kind:'cash',date:dateVal('cashDate'),branchId:activeBranch(),name:$('cashName').value.trim(),amount,currency,direction:$('cashDirection').value,paymentMethod:$('cashMethod').value,status:'posted',createdAt:stamp,updatedAt:stamp};
       const all=cashEntries(); all.push(record); write(keys().cash,all);
       const cash= cashCode(record.paymentMethod), contra=$('cashContraAccount').value || '3000';
-      const lines=record.direction==='in' ? [journalLine(cash,amount,0,'NGN'),journalLine(contra,0,amount,'NGN')] : [journalLine(contra,amount,0,'NGN'),journalLine(cash,0,amount,'NGN')];
+      const lines=record.direction==='in' ? [journalLine(cash,amount,0,currency),journalLine(contra,0,amount,currency)] : [journalLine(contra,amount,0,currency),journalLine(cash,0,amount,currency)];
       postJournal('CASH-'+record.id,record.date,record.name,'cashbook',record.id,activeBranch(),lines);
       e.target.reset(); $('cashDate').value=SL().today(); render(); notify('Cashbook entry saved and journal posted.');
     });
