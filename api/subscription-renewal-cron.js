@@ -19,6 +19,7 @@ module.exports=async function subscriptionRenewalCron(req,res){
     if(!dueResponse.ok||!Array.isArray(due))throw new Error('Could not load subscriptions due for renewal.');
     const result={due:due.length,charged:0,failed:0,actionRequired:0,skipped:0};
     for(const sub of due){
+      let currentReference='', paymentSucceeded=false;
       const wid=String(sub.workspace_id), claim=await fetch(base+'/rest/v1/dc_subscriptions?workspace_id=eq.'+encodeURIComponent(wid)+'&status=eq.active&next_payment_at=lte.'+encodeURIComponent(now.toISOString()),{
         method:'PATCH',headers:{...headers,Prefer:'return=representation'},body:JSON.stringify({status:'processing',updated_at:now.toISOString()}),signal:AbortSignal.timeout(10000)});
       const claimed=await claim.json().catch(()=>[]);
@@ -27,7 +28,7 @@ module.exports=async function subscriptionRenewalCron(req,res){
         const membersResponse=await fetch(base+'/rest/v1/dc_members?select=id&workspace_id=eq.'+encodeURIComponent(wid),{headers,signal:AbortSignal.timeout(10000)});
         const members=await membersResponse.json().catch(()=>[]);
         if(!membersResponse.ok||!Array.isArray(members))throw new Error('Could not calculate current workspace seats.');
-        const amountKobo=PRICE_PER_USER_KOBO*(1+members.length), reference='SLR-'+crypto.randomUUID();
+        const amountKobo=PRICE_PER_USER_KOBO*(1+members.length), reference='SLR-'+crypto.randomUUID(); currentReference=reference;
         const payment=await fetch(base+'/rest/v1/dc_payments',{method:'POST',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({
           reference,workspace_id:wid,amount_kobo:amountKobo,months:1,status:'pending',created_at:now.toISOString(),metadata:{autoRenew:true,renewal:true}
         }),signal:AbortSignal.timeout(10000)});
@@ -40,6 +41,7 @@ module.exports=async function subscriptionRenewalCron(req,res){
         });
         const charged=await charge.json().catch(()=>({}));
         if(!charge.ok||!charged.status||charged.data?.status!=='success'){
+          await fetch(base+'/rest/v1/dc_payments?reference=eq.'+encodeURIComponent(reference),{method:'PATCH',headers,body:JSON.stringify({status:'failed'}),signal:AbortSignal.timeout(10000)}).catch(()=>{});
           const attempts=Number(sub.attempt_count||0)+1, actionRequired=charged.data?.status==='send_otp';
           const status=actionRequired?'action_required':attempts>=5?'past_due':'active';
           await fetch(base+'/rest/v1/dc_subscriptions?workspace_id=eq.'+encodeURIComponent(wid),{method:'PATCH',headers,
@@ -49,6 +51,7 @@ module.exports=async function subscriptionRenewalCron(req,res){
           if(actionRequired)result.actionRequired++;else result.failed++;
           continue;
         }
+        paymentSucceeded=true;
         const verify=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(reference),{
           headers:{Authorization:'Bearer '+paystack},signal:AbortSignal.timeout(12000)});
         const verified=await verify.json().catch(()=>({})),tx=verified.data;
@@ -71,9 +74,10 @@ module.exports=async function subscriptionRenewalCron(req,res){
           signal:AbortSignal.timeout(10000)});
         result.charged++;
       }catch(e){
-        const attempts=Number(sub.attempt_count||0)+1,status=attempts>=5?'past_due':'active';
+        const attempts=Number(sub.attempt_count||0)+1,status=paymentSucceeded?'pending_activation':(attempts>=5?'past_due':'active');
+        if(currentReference&&!paymentSucceeded) await fetch(base+'/rest/v1/dc_payments?reference=eq.'+encodeURIComponent(currentReference),{method:'PATCH',headers,body:JSON.stringify({status:'failed'}),signal:AbortSignal.timeout(10000)}).catch(()=>{});
         await fetch(base+'/rest/v1/dc_subscriptions?workspace_id=eq.'+encodeURIComponent(wid),{method:'PATCH',headers,
-          body:JSON.stringify({status,attempt_count:attempts,next_payment_at:new Date(Date.now()+86400000).toISOString(),
+          body:JSON.stringify({status,attempt_count:attempts,next_payment_at:new Date(Date.now()+(paymentSucceeded?3600000:86400000)).toISOString(),
             last_error:String(e.message||'Renewal failed').slice(0,250),updated_at:new Date().toISOString()}),
           signal:AbortSignal.timeout(10000)}).catch(()=>{});
         result.failed++;
