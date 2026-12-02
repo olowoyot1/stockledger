@@ -55,7 +55,7 @@
   function postJournal(idValue,date,description,source,sourceId,branchId,lines) {
     const sums={};
     lines.forEach(l=>{const c=l.currency||'NGN';sums[c] ||= {d:0,c:0};sums[c].d+=Number(l.debit||0);sums[c].c+=Number(l.credit||0);});
-    if(lines.length<2 || Object.values(sums).some(s=>Math.round(s.d*100)!==Math.round(s.c*100))) throw new Error('Journal entry is not balanced.');
+    if(lines.length<2 || lines.every(l=>Number(l.debit||0)+Number(l.credit||0)<=0) || Object.values(sums).some(s=>Math.round(s.d*100)!==Math.round(s.c*100))) throw new Error('Journal entry is not balanced or has no value.');
     return upsertJournal({id:idValue,date,description,source,sourceId,branchId,status:'posted',lines,createdAt:now(),updatedAt:now()});
   }
   const activeBranch = () => SL().activeBranchId();
@@ -259,7 +259,7 @@
         const all=purchases(); all.push(record); write(keys().purchases,all);
         if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
         const payCode=status==='paid'?cashCode(record.paymentMethod):'2000';
-        postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),[journalLine('1200',total,0,record.currency),journalLine(payCode,0,total,record.currency)]);
+        if (total>0) postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),[journalLine('1200',total,0,record.currency),journalLine(payCode,0,total,record.currency)]);
         if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
         const prod=products(); const target=prod.find(x=>String(x.id)===String(p.id)); if(target) { target.costPrice=unitCost/factor; write(keys().products,prod); }
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
