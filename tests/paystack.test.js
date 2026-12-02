@@ -19,12 +19,20 @@ test('Paystack webhook disables body parsing so signature uses raw bytes', () =>
   assert.equal(webhook.config.api.bodyParser, false);
 });
 test('Paystack webhook rejects an invalid signature before calling external services', async () => {
-  const old = global.fetch; let called = false; global.fetch = async () => { called = true; throw new Error('should not fetch'); };
+  const old = global.fetch, oldEnv = { ...process.env }; let called = false;
+  process.env.PAYSTACK_SECRET_KEY = 'sk_test_example_secret';
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'service-role-test-key';
+  global.fetch = async () => { called = true; throw new Error('should not fetch'); };
   const raw = JSON.stringify({ event: 'charge.success', data: { reference } });
   try {
     const res = response(); await webhook(request(raw, 'bad'), res);
     assert.equal(res.code, 401); assert.equal(called, false);
-  } finally { global.fetch = old; }
+  } finally {
+    global.fetch = old;
+    for (const k of Object.keys(process.env)) if (!(k in oldEnv)) delete process.env[k];
+    Object.assign(process.env, oldEnv);
+  }
 });
 test('Paystack webhook verifies charge and calls idempotent Supabase activation RPC', async () => {
   const oldFetch = global.fetch, oldEnv = { ...process.env };
