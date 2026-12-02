@@ -735,6 +735,52 @@
       msg.textContent = t('set.updated'); toast(t('set.updated'));
     } catch (e) { msg.textContent = SLAuth.errorText(e); } finally { btn.disabled = false; }
   }
+  function exportFullBackup() {
+    flush();
+    const payload = {
+      app: 'StockLedger', version: 1, exportedAt: new Date().toISOString(),
+      resetAt: read(KEYS.epoch, ''),
+      products, days, deletedProductIds, deletedDays,
+      debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, [])
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'stockledger-backup-' + today() + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Full business backup downloaded.');
+  }
+  async function importFullBackup(file) {
+    if (!guard() || !file) return;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('Backup file exceeds the 5 MB limit.');
+      const data = JSON.parse(await file.text());
+      if (!data || data.app !== 'StockLedger' || data.version !== 1 ||
+          !Array.isArray(data.products) || !data.days || typeof data.days !== 'object' || Array.isArray(data.days) ||
+          !Array.isArray(data.debtors) || !Array.isArray(data.creditSales) || !Array.isArray(data.payments)) {
+        throw new Error('This is not a supported StockLedger backup.');
+      }
+      const currentEpoch = read(KEYS.epoch, '');
+      if (String(data.resetAt || '') !== String(currentEpoch || '')) {
+        throw new Error('This backup belongs to a different reset generation. It cannot safely be merged with this workspace.');
+      }
+      if (!confirm('Merge this backup into the current workspace? Existing records are kept; matching records use the current local copy.')) return;
+      flush();
+      products = mergeRecords(products, data.products).filter(p => !new Set([...deletedProductIds, ...(data.deletedProductIds || [])].map(String)).has(String(p.id)));
+      deletedProductIds = [...new Set([...deletedProductIds, ...(Array.isArray(data.deletedProductIds) ? data.deletedProductIds : [])].map(String))];
+      deletedDays = { ...deletedDays, ...(data.deletedDays && typeof data.deletedDays === 'object' ? data.deletedDays : {}) };
+      days = applyTombstones(mergeDays(days, data.days), deletedDays);
+      localStorage.setItem(KEYS.products, JSON.stringify(products));
+      localStorage.setItem(KEYS.days, JSON.stringify(days));
+      localStorage.setItem(KEYS.deleted, JSON.stringify(deletedProductIds));
+      localStorage.setItem(KEYS.deletedDays, JSON.stringify(deletedDays));
+      localStorage.setItem(KEYS.debtors, JSON.stringify(mergeCreditRecords(read(KEYS.debtors, []), data.debtors)));
+      localStorage.setItem(KEYS.credit, JSON.stringify(mergeCreditRecords(read(KEYS.credit, []), data.creditSales)));
+      localStorage.setItem(KEYS.payments, JSON.stringify(mergeCreditRecords(read(KEYS.payments, []), data.payments)));
+      queueSync(); renderAll(); document.dispatchEvent(new CustomEvent('sl:data'));
+      toast('Backup merged. Keep this device online until cloud sync completes.');
+    } catch (e) { toast(e.message || 'Could not restore this backup.'); }
+  }
+
   async function resetData() {
     if (!guard() || !confirm(t('set.resetConfirm'))) return;
     try {
@@ -882,6 +928,12 @@
     $('logoutBtn').addEventListener('click', logout);
     $('saveSettingsBtn').addEventListener('click', saveSettings);
     $('resetDataBtn').addEventListener('click', resetData);
+    $('exportBackupBtn').addEventListener('click', exportFullBackup);
+    $('importBackupBtn').addEventListener('click', () => $('backupFile').click());
+    $('backupFile').addEventListener('change', async e => {
+      const file = e.target.files?.[0]; e.target.value = '';
+      await importFullBackup(file);
+    });
 
     document.addEventListener('sl:lang', () => { rangeLabels(); renderAll(); status(statusState.key, statusState.state); });
     $('newUser').value = SLAuth.username();
