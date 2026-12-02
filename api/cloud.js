@@ -328,7 +328,6 @@ const lockedOut = async (username, ip) => {
 };
 const noteFailure = (username, ip) => Promise.all([rateCount('u:' + username, LOCK_WINDOW, 'increment'), rateCount('ip:' + ip, LOCK_WINDOW, 'increment')]);
 const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
 
 /* ------------------------------------------------------------------ */
 /* HTTP helpers                                                         */
