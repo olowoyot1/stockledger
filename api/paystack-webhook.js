@@ -16,7 +16,7 @@ module.exports = async function paystackWebhook(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'POST only' }); }
   try {
     const secret = process.env.PAYSTACK_SECRET_KEY;
-    const base = String(process.env.SUPABASE_URL || '').replace(new RegExp('/;
+    const base = String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
     const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!secret || !base || !key) return res.status(503).json({ error: 'Billing service is not configured.' });
     const raw = await rawBody(req);
