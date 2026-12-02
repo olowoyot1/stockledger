@@ -176,13 +176,15 @@
     });
     salesList.filter(s=>(s.branchId||'MAIN')===branchId).forEach(s=>{
       const amount=Number(s.total||0); if(!(amount>0)) return;
+      const currency=/^[A-Z]{3}$/.test(String(s.currency||''))?s.currency:'NGN';
       postJournal('AR-SALE-'+s.id,s.date||SL().today(),'Credit sale — '+(debtorsList.find(d=>d.id===s.debtorId)?.name||'Customer'),'creditSale',s.id,branchId,
-        [journalLine('1100',amount,0,'NGN'),journalLine('1150',0,amount,'NGN')]);
+        [journalLine('1100',amount,0,currency),journalLine('1150',0,amount,currency)]);
     });
     paymentList.filter(p=>(p.branchId||'MAIN')===branchId && Number(p.amount||0)>0).forEach(p=>{
       const debtor=debtorsList.find(d=>d.id===p.debtorId);
+      const currency=/^[A-Z]{3}$/.test(String(p.currency||''))?p.currency:'NGN';
       postJournal('AR-PAY-'+p.id,p.date||SL().today(),'Customer payment — '+(debtor?.name||'Customer'),'receivablePayment',p.id,branchId,
-        [journalLine(cashCode(p.method),Number(p.amount),0,'NGN'),journalLine('1100',0,Number(p.amount),'NGN')]);
+        [journalLine(cashCode(p.method),Number(p.amount),0,currency),journalLine('1100',0,Number(p.amount),currency)]);
     });
   }
   function renderAccounting() {
