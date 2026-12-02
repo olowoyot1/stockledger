@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const SL = () => window.StockLedger;
   const esc = x => SL().esc(x);
-  const money = x => SL().money(x, 'NGN');
+  const money = (x, currency='NGN') => SL().money(x, currency);
   const now = () => new Date().toISOString();
   const id = prefix => SL().uid(prefix);
   const read = (key, fallback = []) => SL().read(key, fallback);
@@ -20,7 +20,44 @@
   const transfers = () => records(keys().transfers);
   const adjustments = () => records(keys().adjustments);
   const batches = () => records(keys().batches);
+  const accounts = () => records(keys().accounts);
+  const journals = () => records(keys().journals);
+  const supplierPayments = () => records(keys().supplierPayments);
   const products = () => records(keys().products);
+  const DEFAULT_ACCOUNTS = [
+    ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],['1150','Sales Clearing','asset','debit'],
+    ['1200','Inventory','asset','debit'],['2000','Accounts Payable','liability','credit'],['3000',"Owner's Equity",'equity','credit'],
+    ['4000','Sales Revenue','income','credit'],['4900','Inventory Gain','income','credit'],['5000','Cost of Goods Sold','expense','debit'],
+    ['5100','Stock Loss','expense','debit'],['6000','Rent Expense','expense','debit'],['6010','Electricity Expense','expense','debit'],
+    ['6020','Transport Expense','expense','debit'],['6030','Fuel Expense','expense','debit'],['6040','Wages Expense','expense','debit'],
+    ['6050','Repairs Expense','expense','debit'],['6060','Packaging Expense','expense','debit'],['6070','Marketing Expense','expense','debit'],
+    ['6080','Bank Charges','expense','debit'],['6090','Other Expense','expense','debit']
+  ];
+  function ensureAccounts() {
+    const current=accounts(), byCode=new Set(current.map(a=>String(a.code)));
+    let changed=false;
+    DEFAULT_ACCOUNTS.forEach(([code,name,type,normal]) => { if(!byCode.has(code)) { current.push({id:'A'+code,code,name,type,normalBalance:normal,active:true,system:true}); changed=true; } });
+    if(changed || !current.length) write(keys().accounts,current);
+  }
+  const accountByCode = code => accounts().find(a=>String(a.code)===String(code));
+  const cashCode = method => /bank|pos/i.test(String(method||'')) ? '1010' : '1000';
+  const expenseCode = category => ({Rent:'6000',Electricity:'6010',Transport:'6020',Fuel:'6030',Wages:'6040',Repairs:'6050',Packaging:'6060',Marketing:'6070','Bank charges':'6080'})[category] || '6090';
+  const journalLine = (code,debit,credit,currency='NGN') => { const a=accountByCode(code); return {accountId:a?.id||'A'+code,accountCode:code,accountName:a?.name||code,debit:Number(debit||0),credit:Number(credit||0),currency}; };
+  function upsertJournal(entry) {
+    const all=journals(), index=all.findIndex(x=>x.id===entry.id);
+    const old=index>=0?all[index]:null;
+    const comparable=x=>JSON.stringify({date:x.date,description:x.description,lines:x.lines,status:x.status});
+    if(old && comparable(old)===comparable(entry)) return false;
+    entry.updatedAt=now(); entry.createdAt=old?.createdAt||entry.createdAt||now();
+    if(index>=0) all[index]=entry; else all.push(entry);
+    write(keys().journals,all); return true;
+  }
+  function postJournal(idValue,date,description,source,sourceId,branchId,lines) {
+    const sums={};
+    lines.forEach(l=>{const c=l.currency||'NGN';sums[c] ||= {d:0,c:0};sums[c].d+=Number(l.debit||0);sums[c].c+=Number(l.credit||0);});
+    if(lines.length<2 || lines.every(l=>Number(l.debit||0)+Number(l.credit||0)<=0) || Object.values(sums).some(s=>Math.round(s.d*100)!==Math.round(s.c*100))) throw new Error('Journal entry is not balanced or has no value.');
+    return upsertJournal({id:idValue,date,description,source,sourceId,branchId,status:'posted',lines,createdAt:now(),updatedAt:now()});
+  }
   const activeBranch = () => SL().activeBranchId();
   const branchRecords = () => records(keys().branches);
   const inBranch = (rows, branch = activeBranch()) => rows.filter(x => x.branchId ? x.branchId === branch : branch === 'MAIN');
@@ -42,11 +79,15 @@
   }
   function renderSuppliers() {
     const list = suppliers();
-    $('purchaseSupplier').innerHTML = '<option value="">Choose supplier</option>' + list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
+    const supplierOptions = '<option value="">Choose supplier</option>' + list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
+    $('purchaseSupplier').innerHTML = supplierOptions; $('supplierPayee').innerHTML = supplierOptions;
     $('supplierList').innerHTML = list.length ? '<div class="table-wrap"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Balance</th></tr></thead><tbody>' +
       list.map(s => {
-        const due = inBranch(purchases()).filter(p => p.supplierId === s.id && p.status === 'unpaid').reduce((n,p) => n + Number(p.amount || 0), 0);
-        return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.phone || '') + '</td><td>' + money(due) + '</td></tr>';
+        const dueBy={};
+        inBranch(purchases()).filter(p=>p.supplierId===s.id && p.status==='unpaid').forEach(p=>{const cur=p.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)+Number(p.amount||0);});
+        inBranch(supplierPayments()).filter(p=>p.supplierId===s.id).forEach(p=>{const cur=p.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)-Number(p.amount||0);});
+        const dueText=Object.entries(dueBy).filter(([,v])=>v>0.005).map(([cur,v])=>money(v,cur)).join(' · ') || money(0);
+        return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.phone || '') + '</td><td>' + dueText + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="muted">No suppliers added yet.</p>';
   }
   function renderProductOptions() {
@@ -90,6 +131,87 @@
     $('cashTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Direction</th><th>Description</th><th>Amount</th><th>Account</th></tr></thead><tbody>' +
       (byNewest(inBranch(cashEntries())).slice(0,100).map(e => '<tr><td>' + esc(e.date) + '</td><td>' + (e.direction === 'in' ? 'Money in' : 'Money out') + '</td><td>' + esc(e.name) + '</td><td>' + money(e.amount) + '</td><td>' + esc(e.paymentMethod || '') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No cashbook entries recorded.</td></tr>') + '</tbody></table></div>';
   }
+  function syncSalesJournals() {
+    const branchId=activeBranch();
+    const allDays=SL().getBranchDays(branchId);
+    const ps=products(), wanted=new Set();
+    Object.entries(allDays || {}).forEach(([date,day]) => {
+      if(!Array.isArray(day?.rows)) return;
+      const grouped={};
+      day.rows.forEach(row => {
+        const available=Number(row.opening||0)+Number(row.added||0)+Number(row.transferIn||0)+Number(row.adjustmentIn||0);
+        const closing=Math.min(Number(row.closing||0),available);
+        const sold=Math.max(0,available-closing-Number(row.transferOut||0)-Number(row.adjustmentOut||0));
+        const txQty=(row.transactions||[]).reduce((n,tx)=>n+Number(tx.baseQty||0),0);
+        const sales=Number.isFinite(Number(row.salesTotal)) ? Number(row.salesTotal)+Math.max(0,sold-txQty)*Number(row.price||0) : sold*Number(row.price||0);
+        const product=ps.find(p=>String(p.id)===String(row.id));
+        const cogs=sold*Number(row.costPrice ?? product?.costPrice ?? 0);
+        const currency=/^[A-Z]{3}$/.test(String(row.currency||''))?row.currency:'NGN';
+        grouped[currency] ||= {sales:0,cogs:0};
+        grouped[currency].sales+=sales; grouped[currency].cogs+=cogs;
+      });
+      Object.entries(grouped).forEach(([currency,totals]) => {
+        const journalId='SALE-'+branchId+'-'+date+'-'+currency; wanted.add(journalId);
+        if(!(totals.sales>0 || totals.cogs>0)) {
+          const existing=journals().find(j=>j.id===journalId);
+          if(existing && existing.status!=='void') upsertJournal({...existing,status:'void'});
+          return;
+        }
+        const lines=[];
+        if(totals.sales>0) lines.push(journalLine('1150',totals.sales,0,currency),journalLine('4000',0,totals.sales,currency));
+        if(totals.cogs>0) lines.push(journalLine('5000',totals.cogs,0,currency),journalLine('1200',0,totals.cogs,currency));
+        postJournal(journalId,date,'Daily sales and cost of goods sold','dailySales',date,branchId,lines);
+      });
+    });
+    journals().filter(j=>j.source==='dailySales' && j.branchId===branchId && !wanted.has(j.id) && j.status!=='void')
+      .forEach(j=>upsertJournal({...j,status:'void'}));
+  }
+  function renderAccounting() {
+    $('accountTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead><tbody>'+accounts().map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td></tr>').join('')+'</tbody></table></div>';
+    const contra=accounts().filter(a=>a.active && !['1000','1010'].includes(a.code));
+    $('cashContraAccount').innerHTML=contra.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' — '+a.name)+'</option>').join('');
+    if(!$('cashContraAccount').value) $('cashContraAccount').value='3000';
+    const accountOptions=accounts().filter(a=>a.active).map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' — '+a.name)+'</option>').join('');
+    $('manualJournalDebit').innerHTML=accountOptions; $('manualJournalCredit').innerHTML=accountOptions;
+    if(!$('manualJournalDebit').value) $('manualJournalDebit').value='1000';
+    if(!$('manualJournalCredit').value) $('manualJournalCredit').value='3000';
+    const start=$('plFrom').value || monthStart(), end=$('plTo').value || SL().today();
+    const entries=inBranch(journals()).filter(j=>j.status!=='void' && j.date>=start && j.date<=end);
+    const sums={};
+    entries.forEach(j=>j.lines.forEach(line=>{
+      const a=accounts().find(x=>x.id===line.accountId); if(!a) return;
+      const cur=line.currency||'NGN'; sums[cur] ||= {income:0,expenses:0,cogs:0};
+      if(a.type==='income') sums[cur].income += Number(line.credit||0)-Number(line.debit||0);
+      if(a.type==='expense') { const value=Number(line.debit||0)-Number(line.credit||0); sums[cur].expenses+=value; if(a.code==='5000') sums[cur].cogs+=value; }
+    }));
+    $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
+    const trial={};
+    entries.forEach(j=>j.lines.forEach(line=>{
+      const key=line.accountId+'|'+(line.currency||'NGN'); trial[key] ||= {accountId:line.accountId,code:line.accountCode,name:line.accountName,currency:line.currency||'NGN',debit:0,credit:0};
+      trial[key].debit+=Number(line.debit||0); trial[key].credit+=Number(line.credit||0);
+    }));
+    $('trialBalance').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Currency</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+Object.values(trial).map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.currency)+'</td><td>'+money(x.debit,x.currency)+'</td><td>'+money(x.credit,x.currency)+'</td></tr>').join('')+'</tbody></table></div>';
+    const bs={};
+    inBranch(journals()).filter(j=>j.status!=='void' && j.date<=end).forEach(j=>j.lines.forEach(line=>{
+      const a=accounts().find(x=>x.id===line.accountId); if(!a) return;
+      const cur=line.currency||'NGN'; bs[cur] ||= {assets:0,liabilities:0,equity:0,income:0,expenses:0};
+      const debit=Number(line.debit||0), credit=Number(line.credit||0);
+      if(a.type==='asset') bs[cur].assets += debit-credit;
+      else if(a.type==='liability') bs[cur].liabilities += credit-debit;
+      else if(a.type==='equity') bs[cur].equity += credit-debit;
+      else if(a.type==='income') bs[cur].income += credit-debit;
+      else if(a.type==='expense') bs[cur].expenses += debit-credit;
+    }));
+    $('balanceSheetDate').textContent='As at '+end;
+    $('balanceSheet').innerHTML=Object.entries(bs).map(([cur,x])=>{
+      const equity=x.equity+x.income-x.expenses, difference=x.assets-x.liabilities-equity;
+      return '<div class="table-wrap"><table><thead><tr><th>'+cur+' position</th><th>Amount</th></tr></thead><tbody>'+
+        '<tr><td>Assets</td><td>'+money(x.assets,cur)+'</td></tr><tr><td>Liabilities</td><td>'+money(x.liabilities,cur)+'</td></tr>'+
+        '<tr><td>Owner equity + retained profit</td><td>'+money(equity,cur)+'</td></tr><tr><th>Liabilities + equity</th><th>'+money(x.liabilities+equity,cur)+'</th></tr>'+
+        '<tr><td>Balance check</td><td>'+money(difference,cur)+'</td></tr></tbody></table></div>';
+    }).join('') || '<p class="muted">No balance sheet activity in this period.</p>';
+    $('journalTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Source</th><th>Lines</th><th>Debit</th></tr></thead><tbody>'+byNewest(entries).slice(0,100).map(j=>'<tr><td>'+esc(j.date)+'</td><td>'+esc(j.description)+'</td><td>'+esc(j.source||'manual')+'</td><td>'+j.lines.length+'</td><td>'+money(j.lines.reduce((n,l)=>n+Number(l.debit||0),0))+'</td></tr>').join('')+'</tbody></table></div>';
+  }
   function renderSummary() {
     const start = monthStart();
     const ps = inBranch(purchases()).filter(x => x.date >= start && x.status !== 'void');
@@ -98,18 +220,21 @@
     $('finPurchases').textContent = money(ps.reduce((n,x)=>n+Number(x.amount||0),0));
     $('finExpenses').textContent = money(es.reduce((n,x)=>n+Number(x.amount||0),0));
     $('finCashNet').textContent = money(cs.reduce((n,x)=>n+(x.direction==='in'?1:-1)*Number(x.amount||0),0));
-    $('finPayables').textContent = money(inBranch(purchases()).filter(x=>x.status==='unpaid').reduce((n,x)=>n+Number(x.amount||0),0));
+    $('finPayables').textContent = money(Math.max(0, inBranch(purchases()).filter(x=>x.status==='unpaid' && (x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)-inBranch(supplierPayments()).filter(x=>(x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)));
   }
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
-    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
-    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary();
+    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm','manualJournalForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
+    if (owner) { ensureAccounts(); syncSalesJournals(); }
+    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
     if (!$('finance') || $('finance').dataset.bound) return;
     $('finance').dataset.bound = '1';
-    ['purchaseDate','expenseDate','cashDate'].forEach(id => { $(id).value = SL().today(); });
+    ['purchaseDate','expenseDate','cashDate','supplierPaymentDate','manualJournalDate'].forEach(id => { $(id).value = SL().today(); });
+    $('plFrom').value = monthStart(); $('plTo').value = SL().today();
+    $('runPLBtn').addEventListener('click', renderAccounting);
     if (!branchRecords().length) {
       write(keys().branches, [{ id: 'MAIN', name: 'Main Branch', createdAt: now(), updatedAt: now() }]);
     }
@@ -132,6 +257,30 @@
       const all=suppliers(); all.push({id:id('SUP'),name,phone:$('supplierPhone').value.trim(),address:$('supplierAddress').value.trim(),createdAt:now(),updatedAt:now()});
       write(keys().suppliers,all); e.target.reset(); render(); notify('Supplier saved.');
     });
+    $('manualJournalForm').addEventListener('submit', e => {
+      e.preventDefault(); if(!guard()) return;
+      const debit=$('manualJournalDebit').value, credit=$('manualJournalCredit').value, amount=Number($('manualJournalAmount').value);
+      if(!debit || !credit || debit===credit || !(amount>0)) return notify('Choose two different accounts and enter a positive amount.');
+      const stamp=now(), date=dateVal('manualJournalDate'), currency=$('manualJournalCurrency').value, journalId=id('JRN');
+      try {
+        postJournal(journalId,date,$('manualJournalDescription').value.trim(),'manual',journalId,activeBranch(),
+          [journalLine(debit,amount,0,currency),journalLine(credit,0,amount,currency)]);
+        e.target.reset(); $('manualJournalDate').value=SL().today(); render(); notify('Balanced journal posted.');
+      } catch(err) { notify(err.message || 'Could not post journal.'); }
+    });
+    $('supplierPaymentForm').addEventListener('submit', e => {
+      e.preventDefault(); if(!guard()) return;
+      const supplier=suppliers().find(s=>s.id===$('supplierPayee').value), amount=Number($('supplierPaymentAmount').value);
+      if(!supplier || !(amount>0)) return notify('Choose a supplier and enter a payment amount.');
+      const due=Math.max(0,inBranch(purchases()).filter(p=>p.supplierId===supplier.id && p.status==='unpaid' && (p.currency||'NGN')==='NGN').reduce((n,p)=>n+Number(p.amount||0),0)-inBranch(supplierPayments()).filter(p=>p.supplierId===supplier.id && (p.currency||'NGN')==='NGN').reduce((n,p)=>n+Number(p.amount||0),0));
+      if(amount>due+0.01) return notify('Payment exceeds this supplier’s outstanding balance of '+money(due)+'.');
+      const stamp=now(), method=$('supplierPaymentMethod').value, record={id:id('SPAY'),kind:'supplierPayment',date:dateVal('supplierPaymentDate'),branchId:activeBranch(),supplierId:supplier.id,name:supplier.name,amount,currency:'NGN',paymentMethod:method,reference:$('supplierPaymentRef').value.trim(),status:'paid',createdAt:stamp,updatedAt:stamp};
+      const all=supplierPayments(); all.push(record); write(keys().supplierPayments,all);
+      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,branchId:activeBranch(),name:'Supplier payment — '+supplier.name,amount,direction:'out',paymentMethod:method,reference:record.reference,sourceId:record.id,createdAt:stamp,updatedAt:stamp}); write(keys().cash,cash);
+      const currency='NGN', lines=[journalLine('2000',amount,0,currency),journalLine(cashCode(method),0,amount,currency)];
+      postJournal('SPAY-'+record.id,record.date,'Supplier payment — '+supplier.name,'supplierPayment',record.id,activeBranch(),lines);
+      e.target.reset(); $('supplierPaymentDate').value=SL().today(); render(); notify('Supplier payment recorded and payable reduced.');
+    });
     $('purchaseProduct').addEventListener('change', updateUnits);
     $('transferProduct').addEventListener('change', updateTransferUnits);
     $('countProduct').addEventListener('change', updateCountUnit);
@@ -146,12 +295,20 @@
       const total=qty*unitCost, baseQty=qty*factor, stamp=now(), status=$('purchaseStatus').value;
       const batchNumber=$('purchaseBatchNumber').value.trim(), expiryDate=$('purchaseExpiryDate').value;
       const record={id:id('PUR'),kind:'purchase',date:dateVal('purchaseDate'),branchId:activeBranch(),supplierId:supplier.id,productId:p.id,name:p.name,qty,unit,baseQty,unitCost,amount:total,currency:p.currency||'NGN',status,paymentMethod:$('purchaseMethod').value,reference:$('purchaseRef').value.trim(),batchNumber,expiryDate,createdAt:stamp,updatedAt:stamp,lines:[{productId:p.id,description:p.name,qty,unit,unitCost,total}]};
+      const branchDaysBefore=SL().getBranchDays(activeBranch()), todayRow=branchDaysBefore[SL().today()]?.rows?.find(r=>String(r.id)===String(p.id));
+      const previousDate=Object.keys(branchDaysBefore).filter(d=>d<SL().today() && branchDaysBefore[d]?.rows?.some(r=>String(r.id)===String(p.id))).sort().pop();
+      const previousRow=previousDate ? branchDaysBefore[previousDate].rows.find(r=>String(r.id)===String(p.id)) : null;
+      const stockBefore=todayRow ? Number(todayRow.closing||0) : (previousRow ? Number(previousRow.closing||0) : Number(p.opening||0));
+      const newUnitCost=unitCost/factor, oldUnitCost=Number(p.costPrice||newUnitCost);
+      const weightedCost=(stockBefore+baseQty)>0 ? ((stockBefore*oldUnitCost)+(baseQty*newUnitCost))/(stockBefore+baseQty) : newUnitCost;
       try {
         SL().receiveStock(p.id,baseQty);
         const all=purchases(); all.push(record); write(keys().purchases,all);
         if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
+        const payCode=status==='paid'?cashCode(record.paymentMethod):'2000';
+        if (total>0) postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),[journalLine('1200',total,0,record.currency),journalLine(payCode,0,total,record.currency)]);
         if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
-        const prod=products(); const target=prod.find(x=>String(x.id)===String(p.id)); if(target) { target.costPrice=unitCost/factor; write(keys().products,prod); }
+        SL().updateProductCost(p.id,weightedCost);
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
       } catch(err) { notify(err.message || 'Could not record purchase.'); }
     });
@@ -170,7 +327,21 @@
       const p=products().find(x=>String(x.id)===String($('countProduct').value)), qty=Number($('countQty').value);
       if(!p || !Number.isFinite(qty) || qty<0) return notify('Choose a product and enter the physical count.');
       const stamp=now(), record={id:id('ADJ'),kind:'adjustment',date:SL().today(),branchId:activeBranch(),productId:p.id,name:p.name,qty,unit:p.baseUnit||'Piece',baseQty:qty,reason:$('countReason').value.trim(),status:'posted',createdAt:stamp,updatedAt:stamp};
-      try { SL().setBranchStock(p.id,qty,activeBranch()); const all=adjustments(); all.push(record); write(keys().adjustments,all); e.target.reset(); render(); notify('Physical stock count saved.'); }
+      try {
+        const branchDays=SL().getBranchDays(activeBranch()), prior=branchDays[SL().today()]?.rows?.find(r=>String(r.id)===String(p.id));
+        const previousDate=Object.keys(branchDays).filter(d=>d<SL().today() && branchDays[d]?.rows?.some(r=>String(r.id)===String(p.id))).sort().pop();
+        const previousRow=previousDate ? branchDays[previousDate].rows.find(r=>String(r.id)===String(p.id)) : null;
+        const before=prior ? Number(prior.closing||0) : (previousRow ? Number(previousRow.closing||0) : Number(p.opening||0));
+        SL().setBranchStock(p.id,qty,activeBranch());
+        const all=adjustments(); all.push(record); write(keys().adjustments,all);
+        const delta=Math.abs(qty-before), currency=p.currency||'NGN';
+        if(delta>0) {
+          const lines=qty>before ? [journalLine('1200',delta,0,currency),journalLine('4900',0,delta,currency)]
+            : [journalLine('5100',delta,0,currency),journalLine('1200',0,delta,currency)];
+          postJournal('ADJ-'+record.id,record.date,'Physical stock count — '+p.name,'stockCount',record.id,activeBranch(),lines);
+        }
+        e.target.reset(); render(); notify('Physical stock count saved and adjustment journal posted.');
+      }
       catch(err) { notify(err.message || 'Could not save stock count.'); }
     });
     $('expenseForm').addEventListener('submit', e => {
@@ -179,6 +350,7 @@
       const stamp=now(), record={id:id('EXP'),kind:'expense',date:dateVal('expenseDate'),branchId:activeBranch(),category:$('expenseCategory').value,name:$('expenseName').value.trim(),amount,currency:'NGN',status:'paid',paymentMethod:$('expenseMethod').value,reference:$('expenseRef').value.trim(),createdAt:stamp,updatedAt:stamp};
       const all=expenses(); all.push(record); write(keys().expenses,all);
       const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Expense — '+record.name,branchId:activeBranch(),amount,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash);
+      postJournal('EXP-'+record.id,record.date,'Expense — '+record.name,'expense',record.id,activeBranch(),[journalLine(expenseCode(record.category),amount,0,'NGN'),journalLine(cashCode(record.paymentMethod),0,amount,'NGN')]);
       e.target.reset(); $('expenseDate').value=SL().today(); render(); notify('Expense saved.');
     });
     $('cashForm').addEventListener('submit', e => {
@@ -186,11 +358,15 @@
       const amount=Number($('cashAmount').value); if(!(amount>0)) return;
       const stamp=now(), record={id:id('CASH'),kind:'cash',date:dateVal('cashDate'),branchId:activeBranch(),name:$('cashName').value.trim(),amount,direction:$('cashDirection').value,paymentMethod:$('cashMethod').value,status:'posted',createdAt:stamp,updatedAt:stamp};
       const all=cashEntries(); all.push(record); write(keys().cash,all);
-      e.target.reset(); $('cashDate').value=SL().today(); render(); notify('Cashbook entry saved.');
+      const cash= cashCode(record.paymentMethod), contra=$('cashContraAccount').value || '3000';
+      const lines=record.direction==='in' ? [journalLine(cash,amount,0,'NGN'),journalLine(contra,0,amount,'NGN')] : [journalLine(contra,amount,0,'NGN'),journalLine(cash,0,amount,'NGN')];
+      postJournal('CASH-'+record.id,record.date,record.name,'cashbook',record.id,activeBranch(),lines);
+      e.target.reset(); $('cashDate').value=SL().today(); render(); notify('Cashbook entry saved and journal posted.');
     });
     render();
   }
   document.addEventListener('sl:ready', bind);
+  document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') syncSalesJournals(); renderAccounting(); });
   document.addEventListener('sl:data', render);
   document.addEventListener('sl:account', render);
   document.addEventListener('sl:branch', render);

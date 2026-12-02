@@ -80,7 +80,7 @@
     const available = num(r.opening) + num(r.added) + num(r.transferIn) + num(r.adjustmentIn);
     const closing = Math.min(num(r.closing), available);
     const sold = Math.max(0, available - closing - num(r.transferOut) - num(r.adjustmentOut));
-    return { available, closing, sold, sales: Number.isFinite(Number(r.salesTotal)) ? num(r.salesTotal) + Math.max(0, sold - (r.transactions || []).reduce((n, tx) => n + num(tx.baseQty), 0)) * num(r.price) : sold * num(r.price) };
+    return { available, closing, sold, sales: Number.isFinite(Number(r.salesTotal)) ? num(r.salesTotal) + Math.max(0, sold - (r.transactions || []).reduce((n, tx) => n + num(tx.baseQty), 0)) * num(r.price) : sold * num(r.price), cogs: sold * num(r.costPrice) };
   };
   const latestDay = () => Object.keys(days).filter(k => days[k]?.rows?.length).sort().pop() || '';
   const isCurrent = d => d >= today() || d >= latestDay();
@@ -141,7 +141,7 @@
     return ok;
   }
   function schedule() { status('status.saving', 'saving'); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
-  function persistDay() { const d = curDate(); days[d] = { ...(days[d] || {}), date: d, updatedAt: new Date().toISOString(), rows: rows.map(r => ({ ...r })) }; dirty.d = true; schedule(); }
+  function persistDay() { const d = curDate(); days[d] = { ...(days[d] || {}), date: d, updatedAt: new Date().toISOString(), rows: rows.map(r => ({ ...r })) }; dirty.d = true; schedule(); document.dispatchEvent(new CustomEvent('sl:dayPersisted', { detail: { date: d, branchId: activeBranchId } })); }
   function persistProducts() { dirty.p = true; schedule(); }
   function tombstone(d) { deletedDays[d] = new Date().toISOString(); write(KEYS.deletedDays, deletedDays); }
 
@@ -181,6 +181,7 @@
             suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
             cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []),
             stockTransfers: read(KEYS.transfers, []), stockAdjustments: read(KEYS.adjustments, []), batches: read(KEYS.batches, []),
+            accounts: read(KEYS.accounts, []), journalEntries: read(KEYS.journals, []), supplierPayments: read(KEYS.supplierPayments, []),
             baseUpdatedAt: cloud.baseUpdatedAt });
           cloud.baseUpdatedAt = saved.updatedAt || cloud.baseUpdatedAt;
           status('status.cloudSaved', 'saved');
@@ -237,7 +238,7 @@
   function wipeLocal() {
     products = []; days = {}; deletedProductIds = []; deletedDays = {}; branchDays = { MAIN: {} }; branchDeletedDays = { MAIN: {} }; activeBranchId = 'MAIN'; dirty.d = dirty.p = false; ui.edit = null; saveUI();
     localStorage.setItem(KEYS.activeBranch, activeBranchId);
-    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches, KEYS.transfers, KEYS.adjustments, KEYS.batches, KEYS.branchDays, KEYS.branchDeletedDays].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays || k === KEYS.branchDays || k === KEYS.branchDeletedDays ? '{}' : '[]'));
+    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches, KEYS.transfers, KEYS.adjustments, KEYS.batches, KEYS.accounts, KEYS.journals, KEYS.supplierPayments, KEYS.branchDays, KEYS.branchDeletedDays].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays || k === KEYS.branchDays || k === KEYS.branchDeletedDays ? '{}' : '[]'));
   }
 
   async function cloudPull() {
@@ -255,7 +256,8 @@
           wipeLocal(); localStorage.setItem(KEYS.epoch, JSON.stringify(remote.resetAt));
         }
         const localDebtors = read(KEYS.debtors, []), localSales = read(KEYS.credit, []), localPayments = read(KEYS.payments, []);
-        const ledgerKeys = [[KEYS.suppliers, 'suppliers'], [KEYS.purchases, 'purchases'], [KEYS.expenses, 'expenses'], [KEYS.cash, 'cashEntries'], [KEYS.branches, 'branches'], [KEYS.transfers, 'stockTransfers'], [KEYS.adjustments, 'stockAdjustments'], [KEYS.batches, 'batches']];
+        const ledgerKeys = [[KEYS.suppliers, 'suppliers'], [KEYS.purchases, 'purchases'], [KEYS.expenses, 'expenses'], [KEYS.cash, 'cashEntries'], [KEYS.branches, 'branches'], [KEYS.transfers, 'stockTransfers'], [KEYS.adjustments, 'stockAdjustments'], [KEYS.batches, 'batches'],
+          [KEYS.accounts, 'accounts'], [KEYS.journals, 'journalEntries'], [KEYS.supplierPayments, 'supplierPayments']];
         const localLedger = Object.fromEntries(ledgerKeys.map(([key, field]) => [field, read(key, [])]));
         deletedProductIds = [...new Set([...deletedProductIds, ...(remote.deletedProductIds || [])].map(String))];
         const gone = new Set(deletedProductIds);
@@ -310,7 +312,7 @@
     const d = curDate(), saved = days[d]?.rows || [];
     rows = products.map(p => {
       const o = saved.find(x => x.id === p.id), opening = o ? num(o.opening) : openStock(p, d);
-      return { id: p.id, category: p.category, name: p.name, price: num(o?.price ?? p.price), opening, added: num(o?.added), closing: o ? num(o.closing) : opening, baseUnit: o?.baseUnit || p.baseUnit || 'Piece', units: Array.isArray(o?.units) && o.units.length ? o.units : productUnits(p), currency: o?.currency || p.currency || 'NGN', salesTotal: o?.salesTotal, transferIn: num(o?.transferIn), transferOut: num(o?.transferOut), adjustmentIn: num(o?.adjustmentIn), adjustmentOut: num(o?.adjustmentOut), transactions: Array.isArray(o?.transactions) ? o.transactions : [] };
+      return { id: p.id, category: p.category, name: p.name, price: num(o?.price ?? p.price), costPrice: num(o?.costPrice ?? p.costPrice), opening, added: num(o?.added), closing: o ? num(o.closing) : opening, baseUnit: o?.baseUnit || p.baseUnit || 'Piece', units: Array.isArray(o?.units) && o.units.length ? o.units : productUnits(p), currency: o?.currency || p.currency || 'NGN', salesTotal: o?.salesTotal, transferIn: num(o?.transferIn), transferOut: num(o?.transferOut), adjustmentIn: num(o?.adjustmentIn), adjustmentOut: num(o?.adjustmentOut), transactions: Array.isArray(o?.transactions) ? o.transactions : [] };
     });
     const skuOf = new Map(products.map(p => [p.id, p.sku])), barcodeOf = new Map(products.map(p => [p.id, p.barcode]));
     const q = ($('salesSearch').value || '').toLowerCase();
@@ -787,7 +789,8 @@
       debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
       suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
       cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []), stockTransfers: read(KEYS.transfers, []),
-      stockAdjustments: read(KEYS.adjustments, []), batches: read(KEYS.batches, []), branchDays, branchDeletedDays
+      stockAdjustments: read(KEYS.adjustments, []), batches: read(KEYS.batches, []), accounts: read(KEYS.accounts, []),
+      journalEntries: read(KEYS.journals, []), supplierPayments: read(KEYS.supplierPayments, []), branchDays, branchDeletedDays
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -806,6 +809,7 @@
           !Array.isArray(data.suppliers || []) || !Array.isArray(data.purchases || []) || !Array.isArray(data.expenses || []) ||
           !Array.isArray(data.cashEntries || []) || !Array.isArray(data.branches || []) ||
           !Array.isArray(data.stockTransfers || []) || !Array.isArray(data.stockAdjustments || []) || !Array.isArray(data.batches || []) ||
+          !Array.isArray(data.accounts || []) || !Array.isArray(data.journalEntries || []) || !Array.isArray(data.supplierPayments || []) ||
           (data.branchDays !== undefined && (!data.branchDays || typeof data.branchDays !== 'object' || Array.isArray(data.branchDays))) ||
           (data.branchDeletedDays !== undefined && (!data.branchDeletedDays || typeof data.branchDeletedDays !== 'object' || Array.isArray(data.branchDeletedDays)))) {
         throw new Error('This is not a supported StockLedger backup.');
@@ -827,7 +831,7 @@
       localStorage.setItem(KEYS.debtors, JSON.stringify(mergeCreditRecords(read(KEYS.debtors, []), data.debtors)));
       localStorage.setItem(KEYS.credit, JSON.stringify(mergeCreditRecords(read(KEYS.credit, []), data.creditSales)));
       localStorage.setItem(KEYS.payments, JSON.stringify(mergeCreditRecords(read(KEYS.payments, []), data.payments)));
-      [[KEYS.suppliers,'suppliers'],[KEYS.purchases,'purchases'],[KEYS.expenses,'expenses'],[KEYS.cash,'cashEntries'],[KEYS.branches,'branches'],[KEYS.transfers,'stockTransfers'],[KEYS.adjustments,'stockAdjustments'],[KEYS.batches,'batches']].forEach(([key,field]) =>
+      [[KEYS.suppliers,'suppliers'],[KEYS.purchases,'purchases'],[KEYS.expenses,'expenses'],[KEYS.cash,'cashEntries'],[KEYS.branches,'branches'],[KEYS.transfers,'stockTransfers'],[KEYS.adjustments,'stockAdjustments'],[KEYS.batches,'batches'],[KEYS.accounts,'accounts'],[KEYS.journals,'journalEntries'],[KEYS.supplierPayments,'supplierPayments']].forEach(([key,field]) =>
         localStorage.setItem(key, JSON.stringify(mergeCreditRecords(read(key, []), data[field] || []))));
       if (data.branchDays) branchDays = { ...branchDays, ...data.branchDays };
       if (data.branchDeletedDays) branchDeletedDays = { ...branchDeletedDays, ...data.branchDeletedDays };
@@ -1003,6 +1007,24 @@
     setTimeout(cloudPull, 250);
   }
 
+  function updateProductCost(productId, costPrice) {
+    if (!guard()) return false;
+    const p=products.find(x=>String(x.id)===String(productId));
+    if(!p) throw new Error('Product not found.');
+    p.costPrice=num(costPrice);
+    const date=today(), row=curDate()===date ? rows.find(x=>String(x.id)===String(productId)) : null;
+    if(row) row.costPrice=p.costPrice;
+    const saved=days[date];
+    if(saved && Array.isArray(saved.rows)) {
+      const savedRow=saved.rows.find(x=>String(x.id)===String(productId));
+      if(savedRow) savedRow.costPrice=p.costPrice;
+      days[date]={...saved,updatedAt:new Date().toISOString()};
+      dirty.d=true; schedule();
+    }
+    dirty.p=true; write(KEYS.products,products); renderAll();
+    return true;
+  }
+
   function receiveStock(productId, baseQty) {
     if (!guard()) return false;
     const p = products.find(x => String(x.id) === String(productId)), qty = num(baseQty);
@@ -1126,7 +1148,7 @@
   }
 
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, transferStock, setBranchStock, activeBranchId: () => activeBranchId, setActiveBranch };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, updateProductCost, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);

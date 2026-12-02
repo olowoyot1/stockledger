@@ -254,6 +254,7 @@
             <label><span>Description</span><input id="cashName" required maxlength="160"></label>
             <label><span>Amount (NGN)</span><input id="cashAmount" type="number" min="0.01" step="any" required></label>
             <label><span>Account / method</span><select id="cashMethod"><option>Cash</option><option>Bank</option><option>POS</option><option>Other</option></select></label>
+            <label><span>Offset account</span><select id="cashContraAccount"></select></label>
             <button class="btn btn-primary" type="submit">Save cash entry</button>
           </form>
         </div>
@@ -284,6 +285,47 @@
         </div>
       </div>
       <div class="panel table-panel"><div class="panel-head"><h3>Batch &amp; expiry register</h3><span id="expirySummary" class="muted"></span></div><div id="batchTable"></div></div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><h3>Pay supplier balance</h3></div>
+          <form id="supplierPaymentForm" class="stack-form">
+            <label><span>Supplier</span><select id="supplierPayee" required></select></label>
+            <label><span>Payment date</span><input id="supplierPaymentDate" type="date" required></label>
+            <label><span>Amount (NGN)</span><input id="supplierPaymentAmount" type="number" min="0.01" step="any" required></label>
+            <label><span>Payment method</span><select id="supplierPaymentMethod"><option>Cash</option><option>Bank transfer</option><option>POS</option></select></label>
+            <label><span>Reference</span><input id="supplierPaymentRef" maxlength="100"></label>
+            <button class="btn btn-primary" type="submit">Record supplier payment</button>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Chart of accounts</h3></div>
+          <div id="accountTable"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Profit &amp; loss</h3></div>
+        <div class="inline-fields">
+          <label><span>From</span><input id="plFrom" type="date"></label>
+          <label><span>To</span><input id="plTo" type="date"></label>
+          <button id="runPLBtn" class="btn btn-light" type="button">Run report</button>
+        </div>
+        <div id="plSummary" class="cards"></div>
+      </div>
+      <div class="panel table-panel"><div class="panel-head"><h3>Trial balance</h3></div><div id="trialBalance"></div></div>
+      <div class="panel table-panel"><div class="panel-head"><h3>Balance sheet</h3><span id="balanceSheetDate" class="muted"></span></div><div id="balanceSheet"></div></div>
+      <div class="panel">
+        <div class="panel-head"><h3>Opening balance / manual journal</h3></div>
+        <form id="manualJournalForm" class="stack-form">
+          <label><span>Date</span><input id="manualJournalDate" type="date" required></label>
+          <label><span>Description</span><input id="manualJournalDescription" maxlength="200" required placeholder="e.g. Opening cash balance"></label>
+          <label><span>Debit account</span><select id="manualJournalDebit"></select></label>
+          <label><span>Credit account</span><select id="manualJournalCredit"></select></label>
+          <label><span>Currency</span><select id="manualJournalCurrency"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label>
+          <label><span>Amount</span><input id="manualJournalAmount" type="number" min="0.01" step="any" required></label>
+          <button class="btn btn-primary" type="submit">Post balanced journal</button>
+        </form>
+      </div>
+      <div class="panel table-panel"><div class="panel-head"><h3>Journal entries</h3></div><div id="journalTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Recent purchases</h3></div><div id="purchaseTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Recent expenses</h3></div><div id="expenseTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Cashbook</h3></div><div id="cashTable"></div></div>
