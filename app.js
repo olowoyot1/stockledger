@@ -11,7 +11,7 @@
   const KEYS = { products: 'dc_products_v3', days: 'dc_days_v3', deleted: 'dc_deleted_products_v1', deletedDays: 'dc_deleted_days_v1', epoch: 'dc_reset_epoch_v1',
     debtors: 'dc_debtors_v1', credit: 'dc_credit_sales_v1', payments: 'dc_debtor_payments_v1',
     suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1',
-    branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', account: 'dc_account' };
+    branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', activeBranch: 'dc_active_branch_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
   const CATS = ['Drinks', 'Snacks', 'Bread', 'Akara'];
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024, MAX_IMPORT_ROWS = 5000, MAX_RANGE_DAYS = 1830;
@@ -52,7 +52,7 @@
   let deletedProductIds = read(KEYS.deleted, []); if (!Array.isArray(deletedProductIds)) deletedProductIds = [];
   let days = read(KEYS.days, {}); if (!days || typeof days !== 'object' || Array.isArray(days)) days = {};
   let deletedDays = read(KEYS.deletedDays, {}); if (!deletedDays || typeof deletedDays !== 'object' || Array.isArray(deletedDays)) deletedDays = {};
-  let activeBranchId = localStorage.getItem('sl_active_branch_v1') || 'MAIN';
+  let activeBranchId = localStorage.getItem(KEYS.activeBranch) || 'MAIN';
   let branchDays = read(KEYS.branchDays, {}); if (!branchDays || typeof branchDays !== 'object' || Array.isArray(branchDays)) branchDays = {};
   let branchDeletedDays = read(KEYS.branchDeletedDays, {}); if (!branchDeletedDays || typeof branchDeletedDays !== 'object' || Array.isArray(branchDeletedDays)) branchDeletedDays = {};
   if (!branchDays[activeBranchId]) branchDays[activeBranchId] = days; else days = branchDays[activeBranchId];
@@ -230,7 +230,7 @@
 
   function wipeLocal() {
     products = []; days = {}; deletedProductIds = []; deletedDays = {}; branchDays = { MAIN: {} }; branchDeletedDays = { MAIN: {} }; activeBranchId = 'MAIN'; dirty.d = dirty.p = false; ui.edit = null; saveUI();
-    localStorage.setItem('sl_active_branch_v1', activeBranchId);
+    localStorage.setItem(KEYS.activeBranch, activeBranchId);
     [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches, KEYS.branchDays, KEYS.branchDeletedDays].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays || k === KEYS.branchDays || k === KEYS.branchDeletedDays ? '{}' : '[]'));
   }
 
@@ -1027,7 +1027,7 @@
     activeBranchId = next;
     days = branchDays[next] || {}; deletedDays = branchDeletedDays[next] || {};
     branchDays[next] = days; branchDeletedDays[next] = deletedDays;
-    localStorage.setItem('sl_active_branch_v1', activeBranchId);
+    localStorage.setItem(KEYS.activeBranch, activeBranchId);
     write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
     write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
     pulling = false;
