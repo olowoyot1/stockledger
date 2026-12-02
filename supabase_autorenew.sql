@@ -3,7 +3,7 @@
 create table if not exists public.dc_subscriptions (
   workspace_id uuid primary key references public.dc_workspaces(id) on delete cascade,
   customer_email text not null,
-  authorization_code text not null,
+  authorization_code text,
   last4 text,
   brand text,
   bank text,
