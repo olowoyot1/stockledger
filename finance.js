@@ -134,7 +134,7 @@
   function syncSalesJournals() {
     const branchId=activeBranch();
     const allDays=SL().getBranchDays(branchId);
-    const ps=products();
+    const ps=products(), wanted=new Set();
     Object.entries(allDays || {}).forEach(([date,day]) => {
       if(!Array.isArray(day?.rows)) return;
       const grouped={};
@@ -151,13 +151,20 @@
         grouped[currency].sales+=sales; grouped[currency].cogs+=cogs;
       });
       Object.entries(grouped).forEach(([currency,totals]) => {
-        if(!(totals.sales>0 || totals.cogs>0)) return;
+        const journalId='SALE-'+branchId+'-'+date+'-'+currency; wanted.add(journalId);
+        if(!(totals.sales>0 || totals.cogs>0)) {
+          const existing=journals().find(j=>j.id===journalId);
+          if(existing && existing.status!=='void') upsertJournal({...existing,status:'void'});
+          return;
+        }
         const lines=[];
         if(totals.sales>0) lines.push(journalLine('1150',totals.sales,0,currency),journalLine('4000',0,totals.sales,currency));
         if(totals.cogs>0) lines.push(journalLine('5000',totals.cogs,0,currency),journalLine('1200',0,totals.cogs,currency));
-        postJournal('SALE-'+branchId+'-'+date+'-'+currency,date,'Daily sales and cost of goods sold','dailySales',date,branchId,lines);
+        postJournal(journalId,date,'Daily sales and cost of goods sold','dailySales',date,branchId,lines);
       });
     });
+    journals().filter(j=>j.source==='dailySales' && j.branchId===branchId && !wanted.has(j.id) && j.status!=='void')
+      .forEach(j=>upsertJournal({...j,status:'void'}));
   }
   function renderAccounting() {
     $('accountTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead><tbody>'+accounts().map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td></tr>').join('')+'</tbody></table></div>';
