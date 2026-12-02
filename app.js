@@ -1025,6 +1025,84 @@
     return true;
   }
 
+  function branchStockRow(branchId, product, date = today()) {
+    const savedDays = days, savedDeleted = deletedDays;
+    days = branchDays[branchId] || {};
+    deletedDays = branchDeletedDays[branchId] || {};
+    const day = days[date] || { date, rows: [] };
+    const nextRows = Array.isArray(day.rows) ? [...day.rows] : [];
+    let row = nextRows.find(x => String(x.id) === String(product.id));
+    if (!row) {
+      const opening = openStock(product, date);
+      row = { id: product.id, category: product.category, name: product.name, price: num(product.price), opening, added: 0,
+        closing: opening, baseUnit: product.baseUnit || 'Piece', units: productUnits(product), currency: product.currency || 'NGN',
+        transferIn: 0, transferOut: 0, adjustmentIn: 0, adjustmentOut: 0, transactions: [] };
+      nextRows.push(row);
+    }
+    const result = { day, rows: nextRows, row };
+    days = savedDays; deletedDays = savedDeleted;
+    return result;
+  }
+  function applyBranchMovement(branchId, product, type, qty) {
+    const savedDays = days, savedDeleted = deletedDays;
+    try {
+      days = branchDays[branchId] || {};
+      deletedDays = branchDeletedDays[branchId] || {};
+      const date = today(), state = branchStockRow(branchId, product, date);
+      days = branchDays[branchId] || {};
+      const row = state.row;
+      const closing = calc(row).closing;
+      if (type === 'transferOut') {
+        if (closing < qty) throw new Error('The source branch does not have enough closing stock.');
+        row.transferOut = num(row.transferOut) + qty;
+        row.closing = closing - qty;
+      } else if (type === 'transferIn') {
+        row.transferIn = num(row.transferIn) + qty;
+        row.closing = closing + qty;
+      } else if (type === 'stockCount') {
+        row.adjustmentIn = num(row.adjustmentIn) + Math.max(0, qty - closing);
+        row.adjustmentOut = num(row.adjustmentOut) + Math.max(0, closing - qty);
+        row.closing = qty;
+      }
+      const next = { ...state.day, date, updatedAt: new Date().toISOString(), rows: state.rows };
+      days = { ...days, [date]: next };
+      branchDays[branchId] = days;
+      branchDeletedDays[branchId] = deletedDays;
+    } finally {
+      days = savedDays; deletedDays = savedDeleted;
+    }
+  }
+  function transferStock(productId, baseQty, fromBranchId, toBranchId) {
+    if (!guard()) return false;
+    const product = products.find(p => String(p.id) === String(productId)), qty = num(baseQty);
+    if (!product || !qty || !fromBranchId || !toBranchId || fromBranchId === toBranchId) throw new Error('Choose a product, quantity and two different branches.');
+    const fromBefore = JSON.parse(JSON.stringify(branchDays[fromBranchId] || {}));
+    const toBefore = JSON.parse(JSON.stringify(branchDays[toBranchId] || {}));
+    try {
+      applyBranchMovement(fromBranchId, product, 'transferOut', qty);
+      applyBranchMovement(toBranchId, product, 'transferIn', qty);
+      if (activeBranchId === fromBranchId) days = branchDays[fromBranchId];
+      if (activeBranchId === toBranchId) days = branchDays[toBranchId];
+      write(KEYS.days, days); write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
+      renderAll(); document.dispatchEvent(new CustomEvent('sl:data')); queueSync();
+      return true;
+    } catch (e) {
+      branchDays[fromBranchId] = fromBefore; branchDays[toBranchId] = toBefore;
+      days = branchDays[activeBranchId] || days;
+      throw e;
+    }
+  }
+  function setBranchStock(productId, countedQty, branchId = activeBranchId) {
+    if (!guard()) return false;
+    const product = products.find(p => String(p.id) === String(productId)), qty = Number(countedQty);
+    if (!product || !Number.isFinite(qty) || qty < 0) throw new Error('Choose a product and enter a valid counted stock quantity.');
+    applyBranchMovement(branchId, product, 'stockCount', qty);
+    if (activeBranchId === branchId) days = branchDays[branchId];
+    write(KEYS.days, days); write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
+    renderAll(); document.dispatchEvent(new CustomEvent('sl:data')); queueSync();
+    return true;
+  }
+
   function setActiveBranch(branchId) {
     const next = String(branchId || '');
     if (!next || next === activeBranchId) return true;
@@ -1046,7 +1124,7 @@
   }
 
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, activeBranchId: () => activeBranchId, setActiveBranch };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, transferStock, setBranchStock, activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);
