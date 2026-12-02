@@ -157,6 +157,7 @@ const cleanRow = r => {
   if (r.reorderLevel !== undefined) out.reorderLevel = amount(r.reorderLevel);
   if (/^[A-Z]{3}$/.test(String(r.currency || ''))) out.currency = String(r.currency);
   if (r.salesTotal !== undefined) out.salesTotal = amount(r.salesTotal);
+  ['transferIn','transferOut','adjustmentIn','adjustmentOut'].forEach(k => { if (r[k] !== undefined) out[k] = amount(r[k]); });
   if (Array.isArray(r.transactions)) out.transactions = list(r.transactions, cleanTransaction, 2000);
   return out;
 };
