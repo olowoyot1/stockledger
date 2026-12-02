@@ -1012,9 +1012,9 @@
     const p=products.find(x=>String(x.id)===String(productId));
     if(!p) throw new Error('Product not found.');
     p.costPrice=num(costPrice);
-    const row=rows.find(x=>String(x.id)===String(productId));
+    const date=today(), row=curDate()===date ? rows.find(x=>String(x.id)===String(productId)) : null;
     if(row) row.costPrice=p.costPrice;
-    const date=curDate(), saved=days[date];
+    const saved=days[date];
     if(saved && Array.isArray(saved.rows)) {
       const savedRow=saved.rows.find(x=>String(x.id)===String(productId));
       if(savedRow) savedRow.costPrice=p.costPrice;
