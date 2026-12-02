@@ -413,6 +413,9 @@
         <h3>Renew StockLedger subscription</h3>
         <p id="subscriptionSummary" class="muted">₦1,500 per user per month. Your staff seats are included in the total.</p>
         <label><span>Subscription period</span><select id="subscriptionMonths"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></label>
+        <label class="checkbox-row"><input id="autoRenewSubscription" type="checkbox"><span>Enable automatic monthly renewal using my saved Paystack payment authorisation. I can cancel it here at any time.</span></label>
+        <div id="autoRenewStatus" class="notice" role="status"></div>
+        <button id="cancelAutoRenewBtn" class="btn btn-light hidden" type="button">Cancel automatic renewal</button>
         <button id="payNowBtn" class="btn btn-primary" type="button">Pay securely with Paystack</button>
         <div id="subscriptionMessage" class="notice" role="status"></div>
       </div>
