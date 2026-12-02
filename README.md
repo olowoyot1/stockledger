@@ -15,6 +15,7 @@ Sales, stock, credit-sales and debtor tracking. Each business signs up, gets an 
 - **Multi-currency:** products can be priced in ISO currency codes (NGN, USD, GBP, EUR, GHS, XAF, KES, ZAR and other valid three-letter codes). Reports group sales by currency instead of adding unlike currencies together.
 - **Audit log:** super-admin actions (create, extend, delete company) are written to the append-only `dc_audit_logs` table. Logging is best-effort and never blocks the action.
 - **Shared devices:** logging out, or signing in as a different business, clears local data.
+- **Full JSON backups:** owners can download a workspace backup containing products, daily reports, debtors, credit sales, payments and deletion markers. Restore merges records into the current workspace instead of wiping existing data, and refuses backups from a different reset generation.
 
 ## Pricing
 **₦1,500 per user per month**, owner included (`PRICE_PER_USER` in `api/cloud.js`). Staff can sign in, record sales and change their own password but cannot manage users.
