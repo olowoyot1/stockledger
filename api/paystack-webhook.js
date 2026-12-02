@@ -48,11 +48,23 @@ module.exports = async function paystackWebhook(req, res) {
     });
     const result = await rpc.json().catch(() => ({}));
     if (!rpc.ok) {
-      // A replay of an already applied reference is acknowledged only if the RPC
-      // explicitly reports an already-paid transaction; all other errors retry.
       return res.status(409).json({ error: result.message || 'Subscription activation failed.' });
     }
-    return res.status(200).json({ received: true, activated: true, result });
+    if ((tx.metadata?.autoRenew===true || tx.metadata?.autoRenew==='true') && tx.authorization?.reusable===true && tx.authorization?.authorization_code) {
+      const workspace=await fetch(base+'/rest/v1/dc_workspaces?select=paid_until&id=eq.'+encodeURIComponent(workspaceId),{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(10000)});
+      const workspaceRows=await workspace.json().catch(()=>[]);
+      const nextPaymentAt=workspaceRows?.[0]?.paid_until || new Date(Date.now()+30*86400000).toISOString();
+      const saved=await fetch(base+'/rest/v1/dc_subscriptions?on_conflict=workspace_id',{
+        method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+        body:JSON.stringify({workspace_id:workspaceId,customer_email:String(tx.customer?.email||''),authorization_code:String(tx.authorization.authorization_code),
+          last4:String(tx.authorization.last4||''),brand:String(tx.authorization.brand||''),bank:String(tx.authorization.bank||''),
+          exp_month:String(tx.authorization.exp_month||''),exp_year:String(tx.authorization.exp_year||''),amount_kobo:Number(tx.amount||0),
+          next_payment_at:nextPaymentAt,status:'active',attempt_count:0,last_reference:reference,updated_at:new Date().toISOString()}),
+        signal:AbortSignal.timeout(10000)
+      });
+      if(!saved.ok) return res.status(500).json({error:'Payment activated, but automatic renewal authorisation could not be saved. Webhook retry required.'});
+    }
+    return res.status(200).json({ received: true, activated: true, autoRenewSaved:!!tx.authorization?.reusable, result });
   } catch (e) {
     console.error('[paystack-webhook]', e?.message || e);
     return res.status(500).json({ error: 'Webhook processing failed.' });
