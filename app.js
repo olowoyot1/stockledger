@@ -433,9 +433,10 @@
       + '<td><input data-f="price" type="number" min="0" step="any" value="' + num(x.price) + '"' + (ro ? ' disabled' : '') + '></td>'
       + '<td><input data-f="costPrice" type="number" min="0" step="any" value="' + num(x.costPrice) + '"' + (ro ? ' disabled' : '') + '></td>'
       + '<td><input data-f="reorderLevel" type="number" min="0" step="any" value="' + num(x.reorderLevel) + '"' + (ro ? ' disabled' : '') + '></td>'
+      + '<td><select data-f="taxCode" aria-label="VAT treatment for ' + esc(x.name) + '"' + (ro ? ' disabled' : '') + '><option value="standard"' + ((x.taxCode||'standard')==='standard'?' selected':'') + '>7.5%</option><option value="zero"' + (x.taxCode==='zero'?' selected':'') + '>Zero</option><option value="exempt"' + (x.taxCode==='exempt'?' selected':'') + '>Exempt</option></select></td>'
       + '<td><input data-f="opening" type="number" min="0" step="any" value="' + num(x.opening) + '"' + (ro ? ' disabled' : '') + '></td>'
       + '<td><small class="muted">' + esc(x.baseUnit || 'Piece') + ' · ' + esc(x.currency || 'NGN') + '</small><button class="btn units-btn" type="button"' + (ro ? ' disabled' : '') + '>Units / Currency</button><button class="btn btn-danger rm" type="button"' + (ro ? ' disabled' : '') + '>' + th('common.remove') + '</button></td></tr>').join('')
-      || '<tr><td colspan="9" class="muted">' + th('products.empty') + '</td></tr>';
+      || '<tr><td colspan="10" class="muted">' + th('products.empty') + '</td></tr>';
     $('addProductBtn').disabled = ro;
   }
   const nameTaken = (name, exceptId) => products.some(p => p.id !== exceptId && String(p.name).trim().toLowerCase() === name.trim().toLowerCase());
@@ -469,6 +470,7 @@
     if ($('pCurrency')) $('pCurrency').value = 'NGN';
     if ($('pCostPrice')) $('pCostPrice').value = '0';
     if ($('pReorderLevel')) $('pReorderLevel').value = '0';
+    if ($('pTaxCode')) $('pTaxCode').value = 'standard';
     $('pBarcode').value = cleanCode(barcode);
     $('productDialog').showModal(); $('pName').focus();
   }
@@ -494,7 +496,8 @@
     const units = String($('pUnits')?.value || baseUnit + '=1').split(/\r?\n/).map(line => { const at = line.lastIndexOf('='); return at < 0 ? null : { name: line.slice(0, at).trim().slice(0, 40), factor: Number(line.slice(at + 1).trim()) }; }).filter(u => u && u.name && Number.isFinite(u.factor) && u.factor > 0 && u.factor <= 1e9);
     if (!units.some(u => u.name === baseUnit && u.factor === 1)) units.unshift({ name: baseUnit, factor: 1 });
     if (!units.length) { toast('Add at least one valid selling unit as Unit=quantity.'); return; }
-    const p = { id: uid('P'), sku: '', category: normalize(category), name, price: num($('pPrice').value), costPrice: num($('pCostPrice')?.value), reorderLevel: num($('pReorderLevel')?.value), opening: num($('pOpening').value), baseUnit, units, currency: $('pCurrency')?.value || 'NGN' };
+    const taxCode=$('pTaxCode')?.value||'standard', taxRate=taxCode==='standard'?7.5:0;
+    const p = { id: uid('P'), sku: '', category: normalize(category), name, price: num($('pPrice').value), costPrice: num($('pCostPrice')?.value), reorderLevel: num($('pReorderLevel')?.value), taxCode, taxRate, opening: num($('pOpening').value), baseUnit, units, currency: $('pCurrency')?.value || 'NGN' };
     if (barcode) p.barcode = barcode;
     products.push(p);
     ensureSkus(); if (!write(KEYS.products, products)) { toast(t('toast.storageFull')); return; }
@@ -959,6 +962,7 @@
         p.category = normalize(name); dirty.p = true; flush(); prod(); sales(); reports(); analytics(); toast(t('products.updated')); return;
       }
       if (f === 'barcode') { if (setBarcode(p, e.target)) { dirty.p = true; flush(); toast(t('products.updated')); } return; }
+      if (f === 'taxCode') { p.taxCode=e.target.value; p.taxRate=p.taxCode==='standard'?7.5:0; dirty.p=true; flush(); toast('VAT treatment updated.'); return; }
       if (f === 'name') {
         const v = e.target.value.trim();
         if (!v) { e.target.value = p.name; toast(t('products.nameRequired')); return; }
