@@ -123,7 +123,7 @@
     const overdue = expiring.filter(x=>daysLeft(x.expiryDate)<0).length, soon = expiring.filter(x=>daysLeft(x.expiryDate)>=0 && daysLeft(x.expiryDate)<=30).length;
     $('expirySummary').textContent = overdue+' expired · '+soon+' expiring in 30 days';
     $('batchTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Received</th><th>Remaining (base units)</th><th>Expiry</th><th>Status</th></tr></thead><tbody>' +
-      (expiring.map(x => { const left=daysLeft(x.expiryDate), status=left<0?'Expired':left<=30?'Expiring soon':'In date'; return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.batchNumber||'—')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+Number(x.remainingBaseQty??x.baseQty||0)+'</td><td>'+esc(x.expiryDate)+'</td><td>'+status+'</td></tr>'; }).join('') || '<tr><td colspan="6" class="muted">No batch expiry dates registered.</td></tr>') + '</tbody></table></div>';
+      (expiring.map(x => { const left=daysLeft(x.expiryDate), status=left<0?'Expired':left<=30?'Expiring soon':'In date'; return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.batchNumber||'—')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+Number(x.remainingBaseQty??x.baseQty??0)+'</td><td>'+esc(x.expiryDate)+'</td><td>'+status+'</td></tr>'; }).join('') || '<tr><td colspan="6" class="muted">No batch expiry dates registered.</td></tr>') + '</tbody></table></div>';
   }
   function renderTables() {
     $('purchaseTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Reference</th></tr></thead><tbody>' +
