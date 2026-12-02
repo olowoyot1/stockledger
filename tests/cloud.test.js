@@ -70,7 +70,7 @@ test('username and password validation', () => {
 test('cleanState drops malformed data and hostile keys', () => {
   const s = I.cleanState({
     days: { '<img src=x onerror=alert(1)>': day('x'), '__proto__': day('x'), '2026-10-01': { date: '"><script>', rows: [{ id: 'p1', name: 'A\u0000B', price: '-5', opening: 'abc', added: 3 }] } },
-    products: [{ id: 'p1', name: 'Pie', price: '500' }, { name: 'no id' }, null, 'str'],
+    products: [{ id: 'p1', name: 'Pie', price: '500', costPrice: '300', reorderLevel: '12' }, { name: 'no id' }, null, 'str'],
     payments: [{ id: 'x', debtorId: 'd', amount: 'NaN' }]
   });
   assert.deepEqual(Object.keys(s.days), ['2026-10-01']);
@@ -79,6 +79,8 @@ test('cleanState drops malformed data and hostile keys', () => {
   assert.equal(s.days['2026-10-01'].rows[0].price, 0);
   assert.equal(s.products.length, 1);
   assert.equal(s.products[0].price, 500);
+  assert.equal(s.products[0].costPrice, 300);
+  assert.equal(s.products[0].reorderLevel, 12);
   assert.equal(s.payments[0].amount, 0);
 });
 
