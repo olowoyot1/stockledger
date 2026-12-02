@@ -76,7 +76,12 @@
   ensureSkus();
 
   /* ---------------- stock maths ---------------- */
-  const calc = r => { const available = num(r.opening) + num(r.added), closing = Math.min(num(r.closing), available), sold = available - closing; return { available, closing, sold, sales: Number.isFinite(Number(r.salesTotal)) ? num(r.salesTotal) + Math.max(0, sold - (r.transactions || []).reduce((n, tx) => n + num(tx.baseQty), 0)) * num(r.price) : sold * num(r.price) }; };
+  const calc = r => {
+    const available = num(r.opening) + num(r.added) + num(r.transferIn) + num(r.adjustmentIn);
+    const closing = Math.min(num(r.closing), available);
+    const sold = Math.max(0, available - closing - num(r.transferOut) - num(r.adjustmentOut));
+    return { available, closing, sold, sales: Number.isFinite(Number(r.salesTotal)) ? num(r.salesTotal) + Math.max(0, sold - (r.transactions || []).reduce((n, tx) => n + num(tx.baseQty), 0)) * num(r.price) : sold * num(r.price) };
+  };
   const latestDay = () => Object.keys(days).filter(k => days[k]?.rows?.length).sort().pop() || '';
   const isCurrent = d => d >= today() || d >= latestDay();
   function openStock(p, d) {
@@ -94,7 +99,7 @@
   }
   function totals(rs) {
     const out = { sales: 0, salesByCurrency: {}, units: 0, added: 0, closing: 0, p: {}, c: {} };
-    rs.forEach(r => { const z = calc(r); out.sales += z.sales; const cur = r.currency || 'NGN'; out.salesByCurrency[cur] = (out.salesByCurrency[cur] || 0) + z.sales; out.units += z.sold; out.added += num(r.added); out.closing += z.closing; out.p[r.name] = (out.p[r.name] || 0) + z.sales; out.c[r.category] = (out.c[r.category] || 0) + z.sales; });
+    rs.forEach(r => { const z = calc(r); out.sales += z.sales; const cur = r.currency || 'NGN'; out.salesByCurrency[cur] = (out.salesByCurrency[cur] || 0) + z.sales; out.units += z.sold; out.added += num(r.added) + num(r.transferIn) + num(r.adjustmentIn); out.closing += z.closing; out.p[r.name] = (out.p[r.name] || 0) + z.sales; out.c[r.category] = (out.c[r.category] || 0) + z.sales; });
     return out;
   }
   function dateList(a, b) {
@@ -305,7 +310,7 @@
     const d = curDate(), saved = days[d]?.rows || [];
     rows = products.map(p => {
       const o = saved.find(x => x.id === p.id), opening = o ? num(o.opening) : openStock(p, d);
-      return { id: p.id, category: p.category, name: p.name, price: num(o?.price ?? p.price), opening, added: num(o?.added), closing: o ? num(o.closing) : opening, baseUnit: o?.baseUnit || p.baseUnit || 'Piece', units: Array.isArray(o?.units) && o.units.length ? o.units : productUnits(p), currency: o?.currency || p.currency || 'NGN', salesTotal: o?.salesTotal, transactions: Array.isArray(o?.transactions) ? o.transactions : [] };
+      return { id: p.id, category: p.category, name: p.name, price: num(o?.price ?? p.price), opening, added: num(o?.added), closing: o ? num(o.closing) : opening, baseUnit: o?.baseUnit || p.baseUnit || 'Piece', units: Array.isArray(o?.units) && o.units.length ? o.units : productUnits(p), currency: o?.currency || p.currency || 'NGN', salesTotal: o?.salesTotal, transferIn: num(o?.transferIn), transferOut: num(o?.transferOut), adjustmentIn: num(o?.adjustmentIn), adjustmentOut: num(o?.adjustmentOut), transactions: Array.isArray(o?.transactions) ? o.transactions : [] };
     });
     const skuOf = new Map(products.map(p => [p.id, p.sku])), barcodeOf = new Map(products.map(p => [p.id, p.barcode]));
     const q = ($('salesSearch').value || '').toLowerCase();
@@ -1008,7 +1013,7 @@
     if (!row) {
       const opening = openStock(p, date);
       row = { id: p.id, category: p.category, name: p.name, price: num(p.price), opening, added: 0,
-        closing: opening, baseUnit: p.baseUnit || 'Piece', units: productUnits(p), currency: p.currency || 'NGN', transactions: [] };
+        closing: opening, baseUnit: p.baseUnit || 'Piece', units: productUnits(p), currency: p.currency || 'NGN', transferIn: 0, transferOut: 0, adjustmentIn: 0, adjustmentOut: 0, transactions: [] };
       nextRows.push(row);
     }
     row.added = num(row.added) + qty;
