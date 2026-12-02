@@ -189,6 +189,14 @@ const cleanLedgerRecord = (r, kind) => {
     createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) };
   if (r.supplierId) out.supplierId = text(r.supplierId, 80);
   if (r.branchId) out.branchId = text(r.branchId, 80);
+  if (r.phone) out.phone = text(r.phone, 40);
+  if (r.address) out.address = text(r.address, 200);
+  if (r.direction) out.direction = r.direction === 'in' ? 'in' : 'out';
+  if (r.productId) out.productId = text(r.productId, 64);
+  if (r.qty !== undefined) out.qty = amount(r.qty);
+  if (r.unit) out.unit = text(r.unit, 40);
+  if (r.baseQty !== undefined) out.baseQty = amount(r.baseQty);
+  if (r.unitCost !== undefined) out.unitCost = amount(r.unitCost);
   if (r.paymentMethod) out.paymentMethod = text(r.paymentMethod, 40);
   if (r.category) out.category = text(r.category, 80);
   if (r.dueDate && isDate(r.dueDate)) out.dueDate = r.dueDate;
@@ -603,7 +611,7 @@ async function handler(req, res) {
         return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
       }
       if (role === 'staff') {
-        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments'];
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'cashEntries', 'branches'];
         const current = remote || emptyState();
         const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
         if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');
