@@ -173,6 +173,20 @@ test('bank reconciliation records preserve match status and cashbook links', () 
   assert.equal(s.bankReconciliations[0].matchedCashEntryId,'CASH-1');
 });
 
+test('product VAT treatment and transaction tax amounts survive cloud sanitisation', () => {
+  const s=I.cleanState({
+    products:[{id:'P1',name:'Taxable item',taxCode:'standard',taxRate:7.5},{id:'P2',name:'Exempt item',taxCode:'exempt',taxRate:0}],
+    purchases:[{id:'PUR1',date:'2026-12-01',branchId:'MAIN',amount:107.5,inventoryAmount:100,taxAmount:7.5,currency:'NGN'}],
+    posSales:[{id:'POS1',date:'2026-12-01',branchId:'MAIN',amount:107.5,subtotal:100,taxAmount:7.5,currency:'NGN',status:'paid',lines:[{productId:'P1',description:'Taxable item',qty:1,baseQty:1,unit:'Piece',unitPrice:100,taxRate:7.5,taxAmount:7.5,total:100}]}],
+    creditSales:[{id:'CR1',date:'2026-12-01',branchId:'MAIN',debtorId:'D1',currency:'NGN',netAmount:100,taxAmount:7.5,total:107.5,paid:0,items:[]}]
+  });
+  assert.equal(s.products[0].taxRate,7.5);
+  assert.equal(s.products[1].taxCode,'exempt');
+  assert.equal(s.purchases[0].taxAmount,7.5);
+  assert.equal(s.posSales[0].taxAmount,7.5);
+  assert.equal(s.creditSales[0].netAmount,100);
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
