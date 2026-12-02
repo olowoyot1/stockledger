@@ -79,6 +79,7 @@
     $('purchaseProduct').addEventListener('change', updateUnits);
     $('purchaseForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
+      if (dateVal('purchaseDate') !== SL().today()) return notify('For accurate stock balances, record stock receipts using today’s date. Enter older supplier invoices as expenses or contact support for a backdated adjustment.');
       const p=products().find(x=>String(x.id)===String($('purchaseProduct').value));
       const supplier=suppliers().find(x=>String(x.id)===String($('purchaseSupplier').value));
       const qty=Number($('purchaseQty').value), unit=$('purchaseUnit').value;
