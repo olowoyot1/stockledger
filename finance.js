@@ -103,7 +103,7 @@
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
-    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
+    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
     renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary();
   }
   function bind() {
