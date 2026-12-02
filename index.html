@@ -86,6 +86,7 @@
   <div id="readOnlyBanner" class="readonly-banner hidden" role="status" data-i18n="acct.banner">Your trial or subscription has ended.</div>
   <nav class="nav" aria-label="Main" data-i18n-aria="nav.aria">
     <button class="nav-btn active" data-tab="sales" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span data-i18n="nav.sales">Daily Sales</span></button>
+    <button class="nav-btn" data-tab="pos" type="button"><span>POS</span></button>
     <button class="nav-btn" data-tab="products" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i18n="nav.products">Products</span></button>
     <button class="nav-btn" data-tab="reports" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span data-i18n="nav.reports">Reports</span></button>
     <button class="nav-btn" data-tab="analytics" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-i18n="nav.analytics">Analytics</span></button>
@@ -134,6 +135,37 @@
           <tbody id="salesBody"></tbody>
         </table></div>
       </div>
+    </section>
+
+    <section id="pos" class="tab-section">
+      <div class="page-head"><div><h2>Point of Sale</h2><p class="muted">Create a cash sale, deduct stock and print a receipt for the active branch.</p></div></div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><h3>Add item</h3></div>
+          <form id="posItemForm" class="stack-form">
+            <label><span>Product</span><select id="posProduct" required></select></label>
+            <label><span>Selling unit</span><select id="posUnit"></select></label>
+            <label><span>Quantity</span><input id="posQty" type="number" min="0.001" step="any" value="1" required></label>
+            <label><span>Unit price</span><input id="posUnitPrice" type="number" min="0" step="any" required></label>
+            <button class="btn btn-primary" type="submit">Add to cart</button>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Current sale</h3></div>
+          <div id="posCart"></div>
+          <div class="inline-fields">
+            <label><span>Payment method</span><select id="posPaymentMethod"><option>Cash</option><option>Bank transfer</option><option>POS</option></select></label>
+            <label><span>Discount</span><input id="posDiscount" type="number" min="0" step="any" value="0"></label>
+          </div>
+          <div id="posTotal" class="metric"><span>Total</span><strong>₦0.00</strong></div>
+          <button id="posCheckoutBtn" class="btn btn-primary" type="button">Complete sale</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Receipt</h3><button id="posPrintBtn" class="btn btn-light" type="button" disabled>Print receipt</button></div>
+        <div id="posReceipt" class="pos-receipt muted">Complete a sale to generate a receipt.</div>
+      </div>
+      <div class="panel table-panel"><div class="panel-head"><h3>Recent POS sales</h3></div><div id="posRecent"></div></div>
     </section>
 
     <section id="products" class="tab-section">
@@ -466,6 +498,7 @@
 <script src="/team.js"></script>
 <script src="/debtors.js"></script>
 <script src="/finance.js"></script>
+<script src="/pos.js"></script>
 <script src="/billing.js"></script>
 </body>
 </html>
