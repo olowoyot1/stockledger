@@ -133,7 +133,7 @@
   function tombstone(d) { deletedDays[d] = new Date().toISOString(); write(KEYS.deletedDays, deletedDays); }
 
   /* ---------------- cloud sync ---------------- */
-  const cloud = { busy: false, queued: false, pulling: false, promise: null, timer: null, lastPull: 0 };
+  const cloud = { busy: false, queued: false, pulling: false, promise: null, timer: null, lastPull: 0, baseUpdatedAt: null };
 
   async function api(action, extra = {}) {
     let res;
@@ -162,13 +162,21 @@
       do {
         cloud.queued = false; passes++;
         try {
-          await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
-            debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []) });
+          const saved = await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
+            debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
+            baseUpdatedAt: cloud.baseUpdatedAt });
+          cloud.baseUpdatedAt = saved.updatedAt || cloud.baseUpdatedAt;
           status('status.cloudSaved', 'saved');
         } catch (e) {
           ok = false;
           if (e.code === 'SUBSCRIPTION_ENDED') { storeAccount(e.data?.account); }
           else if (e.code === 'RESET') { toast(t('err.RESET')); cloud.busy = false; await cloudPull(); }
+          else if (e.code === 'STALE_SYNC') {
+            status('status.cloudLoaded', 'saved');
+            // Pull after the current push releases its lock; cloudPull merges local
+            // unsynced records with the newer server snapshot and queues a fresh push.
+            setTimeout(() => cloudPull(), 0);
+          }
           else { console.warn('Cloud sync unavailable:', e); status('status.cloudFailed', 'error'); }
           break;
         }
@@ -208,6 +216,7 @@
     try {
       const out = await api('pull');
       cloud.lastPull = Date.now();
+      cloud.baseUpdatedAt = out.exists ? (out.updatedAt || null) : null;
       storeAccount(out.account);
       if (out.exists && out.data) {
         const remote = out.data;
