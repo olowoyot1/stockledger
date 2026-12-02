@@ -187,6 +187,17 @@ test('product VAT treatment and transaction tax amounts survive cloud sanitisati
   assert.equal(s.creditSales[0].netAmount,100);
 });
 
+test('batch stock and FEFO allocations persist through cloud sanitisation', () => {
+  const s=I.cleanState({
+    batches:[{id:'B1',kind:'batch',branchId:'MAIN',productId:'P1',name:'Rice',batchNumber:'LOT-A',expiryDate:'2027-01-01',baseQty:100,remainingBaseQty:65}],
+    posSales:[{id:'POS1',kind:'posSale',date:'2026-12-01',branchId:'MAIN',receiptNumber:'SL-1',amount:35,currency:'NGN',status:'paid',lines:[{productId:'P1',description:'Rice',qty:35,baseQty:35,unit:'kg',unitPrice:1,total:35,batchAllocations:[{batchId:'B1',qty:35}]}]}],
+    creditSales:[{id:'CR1',date:'2026-12-01',branchId:'MAIN',debtorId:'D1',currency:'NGN',netAmount:20,total:20,paid:0,batchAllocations:[{batchId:'B1',qty:20}],items:[]}]
+  });
+  assert.equal(s.batches[0].remainingBaseQty,65);
+  assert.equal(s.posSales[0].lines[0].batchAllocations[0].batchId,'B1');
+  assert.equal(s.creditSales[0].batchAllocations[0].qty,20);
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
