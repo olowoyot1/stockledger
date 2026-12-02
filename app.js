@@ -80,7 +80,7 @@
     const available = num(r.opening) + num(r.added) + num(r.transferIn) + num(r.adjustmentIn);
     const closing = Math.min(num(r.closing), available);
     const sold = Math.max(0, available - closing - num(r.transferOut) - num(r.adjustmentOut));
-    return { available, closing, sold, sales: Number.isFinite(Number(r.salesTotal)) ? num(r.salesTotal) + Math.max(0, sold - (r.transactions || []).reduce((n, tx) => n + num(tx.baseQty), 0)) * num(r.price) : sold * num(r.price) };
+    return { available, closing, sold, sales: Number.isFinite(Number(r.salesTotal)) ? num(r.salesTotal) + Math.max(0, sold - (r.transactions || []).reduce((n, tx) => n + num(tx.baseQty), 0)) * num(r.price) : sold * num(r.price), cogs: sold * num(r.costPrice) };
   };
   const latestDay = () => Object.keys(days).filter(k => days[k]?.rows?.length).sort().pop() || '';
   const isCurrent = d => d >= today() || d >= latestDay();
@@ -141,7 +141,7 @@
     return ok;
   }
   function schedule() { status('status.saving', 'saving'); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
-  function persistDay() { const d = curDate(); days[d] = { ...(days[d] || {}), date: d, updatedAt: new Date().toISOString(), rows: rows.map(r => ({ ...r })) }; dirty.d = true; schedule(); }
+  function persistDay() { const d = curDate(); days[d] = { ...(days[d] || {}), date: d, updatedAt: new Date().toISOString(), rows: rows.map(r => ({ ...r })) }; dirty.d = true; schedule(); document.dispatchEvent(new CustomEvent('sl:dayPersisted', { detail: { date: d, branchId: activeBranchId } })); }
   function persistProducts() { dirty.p = true; schedule(); }
   function tombstone(d) { deletedDays[d] = new Date().toISOString(); write(KEYS.deletedDays, deletedDays); }
 
@@ -312,7 +312,7 @@
     const d = curDate(), saved = days[d]?.rows || [];
     rows = products.map(p => {
       const o = saved.find(x => x.id === p.id), opening = o ? num(o.opening) : openStock(p, d);
-      return { id: p.id, category: p.category, name: p.name, price: num(o?.price ?? p.price), opening, added: num(o?.added), closing: o ? num(o.closing) : opening, baseUnit: o?.baseUnit || p.baseUnit || 'Piece', units: Array.isArray(o?.units) && o.units.length ? o.units : productUnits(p), currency: o?.currency || p.currency || 'NGN', salesTotal: o?.salesTotal, transferIn: num(o?.transferIn), transferOut: num(o?.transferOut), adjustmentIn: num(o?.adjustmentIn), adjustmentOut: num(o?.adjustmentOut), transactions: Array.isArray(o?.transactions) ? o.transactions : [] };
+      return { id: p.id, category: p.category, name: p.name, price: num(o?.price ?? p.price), costPrice: num(o?.costPrice ?? p.costPrice), opening, added: num(o?.added), closing: o ? num(o.closing) : opening, baseUnit: o?.baseUnit || p.baseUnit || 'Piece', units: Array.isArray(o?.units) && o.units.length ? o.units : productUnits(p), currency: o?.currency || p.currency || 'NGN', salesTotal: o?.salesTotal, transferIn: num(o?.transferIn), transferOut: num(o?.transferOut), adjustmentIn: num(o?.adjustmentIn), adjustmentOut: num(o?.adjustmentOut), transactions: Array.isArray(o?.transactions) ? o.transactions : [] };
     });
     const skuOf = new Map(products.map(p => [p.id, p.sku])), barcodeOf = new Map(products.map(p => [p.id, p.barcode]));
     const q = ($('salesSearch').value || '').toLowerCase();
