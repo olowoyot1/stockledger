@@ -112,6 +112,7 @@
     document.body.classList.toggle('is-readonly', c.canWrite === false);
     const isStaff = c.role === 'staff';
     $('resetDataBtn').closest('.danger-panel').classList.toggle('hidden', isStaff);
+    $('exportBackupBtn').closest('.btn-group').classList.toggle('hidden', isStaff);
     if (c.canWrite === false) status('status.readOnly', 'error');
   }
   function storeAccount(a) { if (!a) return; try { localStorage.setItem(KEYS.account, JSON.stringify(a)); } catch { /* ignore */ } showAccount(); document.dispatchEvent(new CustomEvent('sl:account')); }
@@ -752,7 +753,7 @@
   async function importFullBackup(file) {
     if (!guard() || !file) return;
     try {
-      if (file.size > 5 * 1024 * 1024) throw new Error('Backup file exceeds the 5 MB limit.');
+      if (file.size > 3 * 1024 * 1024) throw new Error('Backup file exceeds the 3 MB cloud-sync limit.');
       const data = JSON.parse(await file.text());
       if (!data || data.app !== 'StockLedger' || data.version !== 1 ||
           !Array.isArray(data.products) || !data.days || typeof data.days !== 'object' || Array.isArray(data.days) ||
