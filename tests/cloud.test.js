@@ -189,6 +189,20 @@ test('push/pull round trip with sanitising and tombstones', async () => {
   assert.equal((await call({ action: 'pull' }, token)).body.data.days['2026-10-01'], undefined);
 });
 
+test('a stale client revision is rejected instead of overwriting newer cloud data', async () => {
+  const { token } = (await signup()).body;
+  const first = await call({ action: 'push', products: [{ id: 'A', name: 'A' }] }, token);
+  const staleRevision = first.body.updatedAt;
+  const second = await call({ action: 'push', products: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], baseUpdatedAt: staleRevision }, token);
+  assert.equal(second.status, 200);
+  const stale = await call({ action: 'push', products: [{ id: 'A', name: 'Old A' }], baseUpdatedAt: staleRevision }, token);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, 'STALE_SYNC');
+  const current = await call({ action: 'pull' }, token);
+  assert.deepEqual(current.body.data.products.map(p => p.id).sort(), ['A', 'B']);
+  assert.equal(current.body.data.products.find(p => p.id === 'A').name, 'A');
+});
+
 test('a concurrent write is detected and re-merged instead of lost', async () => {
   const { token } = (await signup()).body;
   await call({ action: 'push', products: [{ id: 'A', name: 'A' }] }, token);
