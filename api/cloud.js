@@ -370,6 +370,24 @@ const lockedOut = async (username, ip) => {
 };
 const noteFailure = (username, ip) => Promise.all([rateCount('u:' + username, LOCK_WINDOW, 'increment'), rateCount('ip:' + ip, LOCK_WINDOW, 'increment')]);
 const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+async function paystackVerifyAndActivate(reference, expectedWorkspaceId) {
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) throw new Error('Paystack is not configured.');
+  if (!/^[A-Za-z0-9_-]{8,100}$/.test(String(reference || ''))) throw new Error('Invalid payment reference.');
+  const response = await fetch('https://api.paystack.co/transaction/verify/' + enc(reference), {
+    headers: { Authorization: 'Bearer ' + secret }, signal: AbortSignal.timeout(12000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  const tx = payload?.data;
+  if (!response.ok || !payload.status || tx?.status !== 'success') throw new Error('Payment has not been verified as successful.');
+  if (tx.currency !== 'NGN' || !tx.metadata || String(tx.metadata.workspaceId || '') !== String(expectedWorkspaceId || '')) throw new Error('Payment metadata does not match this business.');
+  const result = await sb('rpc/dc_activate_subscription', { method: 'POST', body: JSON.stringify({
+    p_reference: String(reference), p_transaction_id: String(tx.id), p_workspace_id: String(expectedWorkspaceId),
+    p_amount_kobo: Number(tx.amount), p_paid_at: tx.paid_at || tx.transaction_date || new Date().toISOString()
+  }) });
+  return { ok: true, reference: String(reference), paidAt: tx.paid_at || tx.transaction_date || null, activation: result };
+}
+
 
 /* ------------------------------------------------------------------ */
 /* HTTP helpers                                                         */
@@ -481,6 +499,36 @@ async function handler(req, res) {
     const canWrite = access(ws, Date.now(), { role }).canWrite;
     const isOwner = role === 'owner' || role === 'superadmin';
     const stateUrl = TABLE + '?id=eq.' + enc(ws.id);
+
+    if (action === 'initializePayment') {
+      if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only a business owner can pay for this workspace.');
+      const secret = process.env.PAYSTACK_SECRET_KEY;
+      if (!secret) return fail(res, 503, 'BILLING_NOT_CONFIGURED', 'Online payments are not configured yet.');
+      const email = String(a.username || '').trim().toLowerCase();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return fail(res, 400, 'BILLING_EMAIL_REQUIRED', 'Use an email address as your account login before paying online.');
+      const months = [1,3,6,12].includes(Number(body.months)) ? Number(body.months) : 1;
+      const members = await sb(MEM + '?workspace_id=eq.' + enc(ws.id) + '&select=id');
+      const users = 1 + members.length;
+      const amountKobo = PRICE_PER_USER * users * months * 100;
+      const reference = 'SL-' + crypto.randomUUID();
+      const callback = process.env.PAYSTACK_CALLBACK_URL || ((process.env.APP_URL || 'https://stockledger-seven.vercel.app').replace(/\\/$/, '') + '/payment-callback.html');
+      await sb('dc_payments', { method: 'POST', body: JSON.stringify({ reference, workspace_id: ws.id, amount_kobo: amountKobo, months, status: 'pending', created_at: new Date().toISOString() }) });
+      const init = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, amount: amountKobo, currency: 'NGN', reference, callback_url: callback,
+          metadata: { workspaceId: ws.id, months, users, product: 'StockLedger subscription' } }),
+        signal: AbortSignal.timeout(12000)
+      });
+      const payload = await init.json().catch(() => ({}));
+      if (!init.ok || !payload.status || !payload.data?.authorization_url) return fail(res, 502, 'PAYMENT_INIT_FAILED', payload.message || 'Could not start payment.');
+      return send(res, 200, { ok: true, authorizationUrl: payload.data.authorization_url, reference, amountKobo, months, users });
+    }
+
+    if (action === 'verifyPayment') {
+      if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only a business owner can verify this subscription.');
+      try { return send(res, 200, await paystackVerifyAndActivate(body.reference, ws.id)); }
+      catch (e) { return fail(res, 400, 'PAYMENT_NOT_VERIFIED', e.message || 'Payment verification failed.'); }
+    }
 
     if (action === 'listCompanies') {
       if (role !== 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Superadmin access is required.');
