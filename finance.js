@@ -193,7 +193,8 @@
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
     ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
-    ensureAccounts(); syncSalesJournals(); renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
+    if (owner) { ensureAccounts(); syncSalesJournals(); }
+    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
     if (!$('finance') || $('finance').dataset.bound) return;
@@ -313,7 +314,7 @@
     render();
   }
   document.addEventListener('sl:ready', bind);
-  document.addEventListener('sl:dayPersisted', () => { syncSalesJournals(); renderAccounting(); });
+  document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') syncSalesJournals(); renderAccounting(); });
   document.addEventListener('sl:data', render);
   document.addEventListener('sl:account', render);
   document.addEventListener('sl:branch', render);
