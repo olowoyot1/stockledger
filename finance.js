@@ -206,9 +206,10 @@
   function renderBankReconciliation() {
     const rows=byNewest(inBranch(bankReconciliations())).slice(0,500), cash=inBranch(cashEntries()).filter(x=>/bank|pos/i.test(String(x.paymentMethod||'')));
     const matched=rows.filter(x=>x.status==='matched'), pending=rows.filter(x=>x.status!=='matched');
-    const net=rows.reduce((n,x)=>n+(x.direction==='in'?1:-1)*Number(x.amount||0),0);
-    const matchedNet=matched.reduce((n,x)=>{const e=cash.find(c=>c.id===x.matchedCashEntryId);return n+(e?.direction==='in'?1:-1)*Number(e?.amount||0);},0);
-    $('bankReconciliationSummary').innerHTML=[['Statement lines',rows.length],['Matched',matched.length],['Unmatched',pending.length],['Statement net',money(net)],['Matched book net',money(matchedNet)],['Difference',money(net-matchedNet)]].map(([a,b])=>'<div class="metric"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong></div>').join('');
+    const totals={};
+    rows.forEach(x=>{const cur=x.currency||'NGN';totals[cur] ||= {statement:0,matched:0};totals[cur].statement+=(x.direction==='in'?1:-1)*Number(x.amount||0);if(x.status==='matched')totals[cur].matched+=(x.direction==='in'?1:-1)*Number(x.amount||0);});
+    $('bankReconciliationSummary').innerHTML=[['Statement lines',rows.length],['Matched',matched.length],['Unmatched',pending.length]].map(([a,b])=>'<div class="metric"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong></div>').join('')+
+      Object.entries(totals).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' statement net</span><strong>'+money(x.statement,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' matched net</span><strong>'+money(x.matched,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' difference</span><strong>'+money(x.statement-x.matched,cur)+'</strong></div>').join('');
     $('bankReconciliationTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th>Direction</th><th>Amount</th><th>Match</th></tr></thead><tbody>'+
       (rows.map(x=>{
         const options=cash.filter(e=>e.id===x.matchedCashEntryId || (e.direction===x.direction && (e.currency||'NGN')===(x.currency||'NGN') && Math.abs(Number(e.amount||0)-Number(x.amount||0))<0.01))
@@ -227,7 +228,7 @@
       const existing=bankReconciliations(), cash=inBranch(cashEntries()).filter(x=>/bank|pos/i.test(String(x.paymentMethod||''))), stamp=now();
       let added=0;
       parsed.forEach((r,n)=>{
-        const dateRaw=String(r[idx.date]||'').trim(), parsedDate=new Date(dateRaw), date=Number.isNaN(parsedDate.getTime())?'':parsedDate.toISOString().slice(0,10);
+        const dateRaw=String(r[idx.date]||'').trim(), date=(()=>{if(/^\\d{4}-\\d{2}-\\d{2}$/.test(dateRaw))return dateRaw;const m=dateRaw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const d=new Date(dateRaw);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);})();
         const amountRaw=String(r[idx.amount]||'').replace(/[₦$£€,\s]/g,'').replace(/^\((.*)\)$/,'-$1');
         const signed=Number(amountRaw); if(!date||!Number.isFinite(signed)||signed===0) return;
         const direction=signed>0?'in':'out', amount=Math.abs(signed), currency=idx.currency>=0&&/^[A-Z]{3}$/i.test(r[idx.currency]||'')?String(r[idx.currency]).toUpperCase():'NGN';
@@ -268,6 +269,13 @@
       if(a.type==='expense') { const value=Number(line.debit||0)-Number(line.credit||0); sums[cur].expenses+=value; if(a.code==='5000') sums[cur].cogs+=value; }
     }));
     $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
+    const cashFlow={};
+    entries.forEach(j=>j.lines.forEach(line=>{
+      if(!['1000','1010'].includes(String(line.accountCode))) return;
+      const cur=line.currency||'NGN';cashFlow[cur] ||= {inflow:0,outflow:0};
+      cashFlow[cur].inflow+=Number(line.debit||0);cashFlow[cur].outflow+=Number(line.credit||0);
+    }));
+    $('cashFlowSummary').innerHTML=Object.entries(cashFlow).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' cash inflows</span><strong>'+money(x.inflow,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' cash outflows</span><strong>'+money(x.outflow,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' net cash movement</span><strong>'+money(x.inflow-x.outflow,cur)+'</strong></div>').join('') || '<p class="muted">No cash or bank movements posted in this date range.</p>';
     const consolidated={};
     journals().filter(j=>j.status!=='void' && j.date>=start && j.date<=end).forEach(j=>{
       const branchId=j.branchId||'MAIN';
