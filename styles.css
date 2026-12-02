@@ -408,3 +408,15 @@ tbody tr:hover td{background:#f6fbf8}
 }
 @media(prefers-reduced-motion:no-preference){.login-card{animation:lg-rise .5s ease-out both}@keyframes lg-rise{from{opacity:0;transform:translateY(12px)}}}
 .btn-outline{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit}
+
+
+/* Accounting workspace forms */
+.stack-form{display:grid;gap:10px;margin:12px 0 18px}
+.stack-form label{display:grid;gap:5px;color:var(--ink);font-size:13px;font-weight:650}
+.stack-form input,.stack-form select{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.stack-form input:focus,.stack-form select:focus{outline:0;border-color:var(--brand-dark);box-shadow:var(--ring)}
+#finance .panel{min-width:0}
+#finance .panel-head{margin-bottom:12px}
+#finance .table-wrap{max-width:100%;overflow:auto}
+#finance table{min-width:620px}
+#finance .metric strong{font-size:clamp(18px,2vw,26px)}
