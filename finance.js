@@ -178,9 +178,10 @@
     });
     salesList.filter(s=>(s.branchId||'MAIN')===branchId).forEach(s=>{
       const amount=Number(s.total||0); if(!(amount>0)) return;
-      const currency=/^[A-Z]{3}$/.test(String(s.currency||''))?s.currency:'NGN';
-      postJournal('AR-SALE-'+s.id,s.date||SL().today(),'Credit sale — '+(debtorsList.find(d=>d.id===s.debtorId)?.name||'Customer'),'creditSale',s.id,branchId,
-        [journalLine('1100',amount,0,currency),journalLine('1150',0,amount,currency)]);
+      const currency=/^[A-Z]{3}$/.test(String(s.currency||''))?s.currency:'NGN', tax=Number(s.taxAmount||0), net=Number(s.netAmount??(amount-tax));
+      const lines=[journalLine('1100',amount,0,currency),journalLine('1150',0,net,currency)];
+      if(tax>0) lines.push(journalLine('2100',0,tax,currency));
+      postJournal('AR-SALE-'+s.id,s.date||SL().today(),'Credit sale — '+(debtorsList.find(d=>d.id===s.debtorId)?.name||'Customer'),'creditSale',s.id,branchId,lines);
     });
     paymentList.filter(p=>(p.branchId||'MAIN')===branchId && Number(p.amount||0)>0).forEach(p=>{
       const debtor=debtorsList.find(d=>d.id===p.debtorId);
@@ -272,7 +273,7 @@
     }));
     $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
     const vat={};
-    inBranch(posSales()).filter(s=>s.date>=start&&s.date<=end).forEach(s=>{const cur=s.currency||'NGN';vat[cur] ||= {output:0,input:0};vat[cur].output+=Number(s.taxAmount||0);});
+    [...inBranch(posSales()),...inBranch(records(keys().credit))].filter(s=>s.date>=start&&s.date<=end).forEach(s=>{const cur=s.currency||'NGN';vat[cur] ||= {output:0,input:0};vat[cur].output+=Number(s.taxAmount||0);});
     inBranch(purchases()).filter(p=>p.date>=start&&p.date<=end).forEach(p=>{const cur=p.currency||'NGN';vat[cur] ||= {output:0,input:0};vat[cur].input+=Number(p.taxAmount||0);});
     $('vatSummary').innerHTML=Object.entries(vat).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' output VAT</span><strong>'+money(x.output,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' input VAT</span><strong>'+money(x.input,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' net VAT payable / credit</span><strong>'+money(x.output-x.input,cur)+'</strong></div>').join('')||'<p class="muted">No VAT transactions in this date range.</p>';
     const cashFlow={};
