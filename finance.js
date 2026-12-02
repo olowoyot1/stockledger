@@ -79,10 +79,11 @@
   }
   function renderSuppliers() {
     const list = suppliers();
-    $('purchaseSupplier').innerHTML = '<option value="">Choose supplier</option>' + list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
+    const supplierOptions = '<option value="">Choose supplier</option>' + list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
+    $('purchaseSupplier').innerHTML = supplierOptions; $('supplierPayee').innerHTML = supplierOptions;
     $('supplierList').innerHTML = list.length ? '<div class="table-wrap"><table><thead><tr><th>Supplier</th><th>Contact</th><th>Balance</th></tr></thead><tbody>' +
       list.map(s => {
-        const due = inBranch(purchases()).filter(p => p.supplierId === s.id && p.status === 'unpaid').reduce((n,p) => n + Number(p.amount || 0), 0);
+        const due = Math.max(0, inBranch(purchases()).filter(p => p.supplierId === s.id && p.status === 'unpaid').reduce((n,p) => n + Number(p.amount || 0), 0) - inBranch(supplierPayments()).filter(p => p.supplierId === s.id).reduce((n,p) => n + Number(p.amount || 0), 0));
         return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.phone || '') + '</td><td>' + money(due) + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="muted">No suppliers added yet.</p>';
   }
@@ -129,7 +130,7 @@
   }
   function syncSalesJournals() {
     const branchId=activeBranch();
-    const allDays=branchId==='MAIN' ? read(keys().days,{}) : (read(keys().branchDays,{})[branchId] || {});
+    const allDays=SL().getBranchDays(branchId);
     const ps=products();
     Object.entries(allDays || {}).forEach(([date,day]) => {
       if(!Array.isArray(day?.rows)) return;
