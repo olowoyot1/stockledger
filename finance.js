@@ -20,7 +20,7 @@
   const products = () => records(keys().products);
   const activeBranch = () => SL().activeBranchId();
   const branchRecords = () => records(keys().branches);
-  const inBranch = rows => rows.filter(x => x.branchId ? x.branchId === activeBranch() : activeBranch() === 'MAIN');
+  const inBranch = (rows, branch = activeBranch()) => rows.filter(x => x.branchId ? x.branchId === branch : branch === 'MAIN');
   const notify = msg => SL().toast(msg);
   const guard = () => SL().guard();
   const dateVal = id => $(id).value || SL().today();
@@ -30,7 +30,7 @@
     $('activeBranchSelect').innerHTML = list.map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('');
     $('activeBranchSelect').value = activeBranch();
     $('branchList').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Stock records</th><th>Purchases</th><th>Expenses</th><th>Action</th></tr></thead><tbody>' +
-      list.map(b => '<tr><td>' + esc(b.name) + '</td><td>' + Object.keys((read(keys().branchDays,{}) || {})[b.id] || {}).length + '</td><td>' + purchases().filter(p=>p.branchId===b.id).length + '</td><td>' + expenses().filter(x=>x.branchId===b.id).length + '</td><td>' + (b.id===activeBranch() ? '<b>Active</b>' : '<button class="btn branch-switch" type="button" data-branch="' + esc(b.id) + '">Switch</button>') + '</td></tr>').join('') +
+      list.map(b => '<tr><td>' + esc(b.name) + '</td><td>' + Object.keys((read(keys().branchDays,{}) || {})[b.id] || {}).length + '</td><td>' + inBranch(purchases(),b.id).length + '</td><td>' + inBranch(expenses(),b.id).length + '</td><td>' + (b.id===activeBranch() ? '<b>Active</b>' : '<button class="btn branch-switch" type="button" data-branch="' + esc(b.id) + '">Switch</button>') + '</td></tr>').join('') +
       '</tbody></table></div>';
   }
   function renderSuppliers() {
