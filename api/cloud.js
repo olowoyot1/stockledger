@@ -136,6 +136,9 @@ const cleanProduct = p => {
   if (p.sku) out.sku = text(p.sku, 32);
   if (p.baseUnit) out.baseUnit = text(p.baseUnit, 40);
   if (p.units) out.units = cleanUnits(p.units);
+  if (p.barcode) out.barcode = text(p.barcode, 64);
+  if (p.costPrice !== undefined) out.costPrice = amount(p.costPrice);
+  if (p.reorderLevel !== undefined) out.reorderLevel = amount(p.reorderLevel);
   if (/^[A-Z]{3}$/.test(String(p.currency || ''))) out.currency = String(p.currency);
   if (Array.isArray(p.priceLog)) out.priceLog = list(p.priceLog, l => isObj(l) ? { at: stamp(l.at), date: text(l.date, 10), from: amount(l.from), to: amount(l.to), src: text(l.src, 40) } : null, 200);
   return out;
@@ -150,6 +153,8 @@ const cleanRow = r => {
     price: amount(r.price), opening: amount(r.opening), added: amount(r.added), closing: amount(r.closing) };
   if (r.baseUnit) out.baseUnit = text(r.baseUnit, 40);
   if (r.units) out.units = cleanUnits(r.units);
+  if (r.costPrice !== undefined) out.costPrice = amount(r.costPrice);
+  if (r.reorderLevel !== undefined) out.reorderLevel = amount(r.reorderLevel);
   if (/^[A-Z]{3}$/.test(String(r.currency || ''))) out.currency = String(r.currency);
   if (r.salesTotal !== undefined) out.salesTotal = amount(r.salesTotal);
   if (Array.isArray(r.transactions)) out.transactions = list(r.transactions, cleanTransaction, 2000);
