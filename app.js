@@ -981,6 +981,22 @@
   /* ---------------- public API for the other modules ---------------- */
   window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock };
 
+  async function handlePaymentReturn() {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('payment')) return;
+    const reference = params.get('reference') || params.get('trxref') || '';
+    if (!reference) { toast('Payment reference was not returned. If you were charged, contact support with your receipt.'); return; }
+    try {
+      await api('verifyPayment', { reference });
+      const latest = await api('pull');
+      if (latest.account) storeAccount(latest.account);
+      history.replaceState({}, document.title, location.pathname);
+      toast('Payment verified. Your StockLedger subscription is active.');
+    } catch (e) {
+      toast(e.message || 'Payment verification is pending. Keep your receipt and try again from Settings.');
+    }
+  }
+
   function boot() {
     enhanceDates();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -988,6 +1004,7 @@
     $('loginScreen').classList.add('hidden'); $('app').classList.remove('hidden');
     bind();
     document.dispatchEvent(new CustomEvent('sl:ready'));
+    handlePaymentReturn();
   }
   const start = () => SLAuth.ready.then(boot);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
