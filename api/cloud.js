@@ -511,7 +511,7 @@ async function handler(req, res) {
       const users = 1 + members.length;
       const amountKobo = PRICE_PER_USER * users * months * 100;
       const reference = 'SL-' + crypto.randomUUID();
-      const callback = process.env.PAYSTACK_CALLBACK_URL || ((process.env.APP_URL || 'https://stockledger-seven.vercel.app').replace(/\\/$/, '') + '/payment-callback.html');
+      const callback = process.env.PAYSTACK_CALLBACK_URL || ((process.env.APP_URL || 'https://stockledger-seven.vercel.app').replace(/\\/$/, '') + '/?payment=1');
       await sb('dc_payments', { method: 'POST', body: JSON.stringify({ reference, workspace_id: ws.id, amount_kobo: amountKobo, months, status: 'pending', created_at: new Date().toISOString() }) });
       const init = await fetch('https://api.paystack.co/transaction/initialize', {
         method: 'POST', headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
