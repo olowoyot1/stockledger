@@ -24,6 +24,13 @@ Sales, stock, credit-sales and debtor tracking. Each business signs up, gets an 
 4. In Paystack Dashboard, configure the webhook URL as `https://stockledger-seven.vercel.app/api/paystack-webhook` and subscribe to `charge.success`.
 5. Test in Paystack test mode first. Switch to live keys only after a successful end-to-end test. The app requires an email address as the owner's login for Paystack checkout.
 6. Apply the existing `supabase.sql` migration too if the distributed `dc_rate_limit` RPC has not yet been installed.
+
+### Automated cloud backups
+1. Apply `supabase_backups.sql` in the Supabase SQL Editor.
+2. Configure `CRON_SECRET` in Vercel Environment Variables with a long random secret. The scheduled function also uses `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`).
+3. Vercel runs `/api/backup-cron` daily at 02:00 UTC. It snapshots every workspace's cloud JSON state, stores a SHA-256 checksum and retains 90 days, with one replaceable snapshot per workspace per UTC day.
+4. Verify the first run in Vercel Cron logs and confirm rows appear in `dc_backups`. The manual JSON export remains available in Settings.
+5. Backups are stored in the same Supabase project; for disaster recovery against project-level loss, export them to an independent storage provider as a separate operational control.
 - **Multi-currency:** products can be priced in ISO currency codes (NGN, USD, GBP, EUR, GHS, XAF, KES, ZAR and other valid three-letter codes). Reports group sales by currency instead of adding unlike currencies together.
 - **Audit log:** super-admin actions (create, extend, delete company) are written to the append-only `dc_audit_logs` table. Logging is best-effort and never blocks the action.
 - **Shared devices:** logging out, or signing in as a different business, clears local data.
