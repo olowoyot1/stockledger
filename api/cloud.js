@@ -598,5 +598,6 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._internals = {
   hashPin, verifyPin, signToken, readToken, fingerprint, cleanState, mergeById, mergeState, access, norm,
-  validUsername, validPassword, PRICE_PER_USER, SESSION_TTL_MS
+  validUsername, validPassword, PRICE_PER_USER, SESSION_TTL_MS,
+  _resetRateLimits: () => { buckets.clear(); rateRpcUnavailable = false; }
 };
