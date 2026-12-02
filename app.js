@@ -367,18 +367,30 @@
   }
 
   /* ---------------- rendering: products ---------------- */
+  function currentStock(p) {
+    const dates = Object.keys(days).filter(d => (days[d]?.rows || []).some(r => String(r.id) === String(p.id))).sort().reverse();
+    if (!dates.length) return num(p.opening);
+    const row = days[dates[0]].rows.find(r => String(r.id) === String(p.id));
+    return calc(row).closing;
+  }
   function prod() {
     const ro = !canEdit();
     const cats = allCategories();
+    const low = products.map(p => ({ p, stock: currentStock(p) })).filter(x => num(x.p.reorderLevel) > 0 && x.stock <= num(x.p.reorderLevel));
+    $('stockAlerts').innerHTML = low.length
+      ? '<div class="list-row"><b>' + low.length + ' product(s) need restocking</b></div>' + low.map(x => '<div class="list-row"><span>' + esc(x.p.name) + ' <small class="muted">(' + esc(x.p.baseUnit || 'Piece') + ')</small></span><b>' + x.stock + ' / ' + num(x.p.reorderLevel) + '</b></div>').join('')
+      : '<p class="muted">All products are above their reorder levels.</p>';
     $('productsBody').innerHTML = products.map(x => '<tr data-pid="' + esc(x.id) + '"><td><select data-f="category" aria-label="' + th('products.ariaCategory', { name: x.name }) + '"' + (ro ? ' disabled' : '') + '>'
       + categoryOptionsHtml(cats, x.category) + '</select></td>'
       + '<td><input data-f="name" maxlength="120" value="' + esc(x.name) + '"' + (ro ? ' disabled' : '') + '></td><td>' + esc(x.sku || '') + '</td>'
       + '<td><div class="input-with-btn"><input data-f="barcode" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" value="' + esc(x.barcode || '') + '" aria-label="' + th('products.ariaBarcode', { name: x.name }) + '"' + (ro ? ' disabled' : '') + '>'
       + '<button class="btn btn-light scan-row" type="button" aria-label="' + th('products.ariaScan', { name: x.name }) + '"' + (ro ? ' disabled' : '') + '>' + th('scan.button') + '</button></div></td>'
       + '<td><input data-f="price" type="number" min="0" step="any" value="' + num(x.price) + '"' + (ro ? ' disabled' : '') + '></td>'
+      + '<td><input data-f="costPrice" type="number" min="0" step="any" value="' + num(x.costPrice) + '"' + (ro ? ' disabled' : '') + '></td>'
+      + '<td><input data-f="reorderLevel" type="number" min="0" step="any" value="' + num(x.reorderLevel) + '"' + (ro ? ' disabled' : '') + '></td>'
       + '<td><input data-f="opening" type="number" min="0" step="any" value="' + num(x.opening) + '"' + (ro ? ' disabled' : '') + '></td>'
       + '<td><small class="muted">' + esc(x.baseUnit || 'Piece') + ' · ' + esc(x.currency || 'NGN') + '</small><button class="btn units-btn" type="button"' + (ro ? ' disabled' : '') + '>Units / Currency</button><button class="btn btn-danger rm" type="button"' + (ro ? ' disabled' : '') + '>' + th('common.remove') + '</button></td></tr>').join('')
-      || '<tr><td colspan="7" class="muted">' + th('products.empty') + '</td></tr>';
+      || '<tr><td colspan="9" class="muted">' + th('products.empty') + '</td></tr>';
     $('addProductBtn').disabled = ro;
   }
   const nameTaken = (name, exceptId) => products.some(p => p.id !== exceptId && String(p.name).trim().toLowerCase() === name.trim().toLowerCase());
@@ -410,6 +422,8 @@
     if ($('pBaseUnit')) $('pBaseUnit').value = 'Piece';
     if ($('pUnits')) $('pUnits').value = '';
     if ($('pCurrency')) $('pCurrency').value = 'NGN';
+    if ($('pCostPrice')) $('pCostPrice').value = '0';
+    if ($('pReorderLevel')) $('pReorderLevel').value = '0';
     $('pBarcode').value = cleanCode(barcode);
     $('productDialog').showModal(); $('pName').focus();
   }
@@ -435,7 +449,7 @@
     const units = String($('pUnits')?.value || baseUnit + '=1').split(/\r?\n/).map(line => { const at = line.lastIndexOf('='); return at < 0 ? null : { name: line.slice(0, at).trim().slice(0, 40), factor: Number(line.slice(at + 1).trim()) }; }).filter(u => u && u.name && Number.isFinite(u.factor) && u.factor > 0 && u.factor <= 1e9);
     if (!units.some(u => u.name === baseUnit && u.factor === 1)) units.unshift({ name: baseUnit, factor: 1 });
     if (!units.length) { toast('Add at least one valid selling unit as Unit=quantity.'); return; }
-    const p = { id: uid('P'), sku: '', category: normalize(category), name, price: num($('pPrice').value), opening: num($('pOpening').value), baseUnit, units, currency: $('pCurrency')?.value || 'NGN' };
+    const p = { id: uid('P'), sku: '', category: normalize(category), name, price: num($('pPrice').value), costPrice: num($('pCostPrice')?.value), reorderLevel: num($('pReorderLevel')?.value), opening: num($('pOpening').value), baseUnit, units, currency: $('pCurrency')?.value || 'NGN' };
     if (barcode) p.barcode = barcode;
     products.push(p);
     ensureSkus(); if (!write(KEYS.products, products)) { toast(t('toast.storageFull')); return; }
@@ -817,7 +831,7 @@
         if (r && !locked() && isCurrent(d)) { r.price = v; dirty.d = true; }
         flush(); sales(); reports(); toast(t('products.priceUpdated')); return;
       } else p[f] = f === 'category' ? e.target.value : num(e.target.value);
-      dirty.p = true; flush(); sales(); reports(); analytics(); toast(t('products.updated'));
+      dirty.p = true; flush(); sales(); reports(); analytics(); if (f === 'reorderLevel' || f === 'opening') prod(); toast(t('products.updated'));
     });
     $('productsBody').addEventListener('click', async e => {
       const ub = e.target.closest('.units-btn');
