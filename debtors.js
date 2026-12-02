@@ -87,18 +87,20 @@
     if (!SL().guard()) return;
     const ps = SL().read(SL().KEYS.products, []), debtorId = val('crSaleDebtor'), p = ps.find(x => x.id === val('crSaleProduct')), qty = Math.floor(Number(val('crSaleQty')) || 0), price = amt('crSalePrice'), paid = amt('crSalePaid');
     if (!debtorId || !p || qty < 1) { SL().toast(t('cr.saleInvalid')); return; }
-    const total = qty * price; if (paid > total) { SL().toast(t('cr.overSale')); return; }
+    const netTotal = qty * price, taxRate=Number.isFinite(Number(p.taxRate))?Number(p.taxRate):(p.taxCode==='zero'||p.taxCode==='exempt'?0:7.5);
+    const taxAmount=netTotal*taxRate/100, total=netTotal+taxAmount;
+    if (paid > total) { SL().toast(t('cr.overSale')); return; }
     const d = debtors.find(x => x.id === debtorId), after = balance(d) + total - paid;
     if (d.creditLimit > 0 && after > d.creditLimit && !confirm(t('cr.overLimit', { name: d.name, balance: money(after), limit: money(d.creditLimit) }))) return;
     const now = new Date().toISOString(), saleId = mk('S');
     const branchId=SL().activeBranchId();
-    sales.push({ id: saleId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', items: [{ productId: p.id, name: p.name, qty, unitPrice: price, total }], total, paid, dueDate: val('crSaleDue') || SL().today(), notes: val('crSaleNotes').trim(), createdAt: now, updatedAt: now });
+    sales.push({ id: saleId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', netAmount:netTotal, taxAmount, taxRate, items: [{ productId: p.id, name: p.name, qty, unitPrice: price, total }], total, paid, dueDate: val('crSaleDue') || SL().today(), notes: val('crSaleNotes').trim(), createdAt: now, updatedAt: now });
     let paymentId=null;
     if (paid > 0) { paymentId=mk('P'); const payment={ id: paymentId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', amount: paid, method: 'At sale', reference: t('cr.atSale'), notes: t('cr.paymentAtSale'), createdAt: now, updatedAt: now }; payments.push(payment); cashEntries.push({id:mk('CASH'),kind:'cash',date:payment.date,branchId,name:'Customer payment — '+d.name,amount:paid,direction:'in',paymentMethod:'Cash',currency:payment.currency||'NGN',reference:payment.reference,sourceId:payment.id,createdAt:now,updatedAt:now}); }
-    try { SL().recordCreditSale(p.id,qty,total,saleId); }
+    try { SL().recordCreditSale(p.id,qty,netTotal,saleId); }
     catch(err) { sales.pop(); if(paymentId) payments.pop(); SL().toast(err.message || t('cr.saleInvalid')); return; }
     if (persist()) { SL().toast(t('cr.saleDone', { amount: money(total - paid) })); render(); }
-    else { sales.pop(); if(paymentId) { payments.pop(); cashEntries.pop(); } SL().reverseCreditSale(p.id,saleId,qty,total); }
+    else { sales.pop(); if(paymentId) { payments.pop(); cashEntries.pop(); } SL().reverseCreditSale(p.id,saleId,qty,netTotal); }
   }
   function savePay() {
     if (!SL().guard()) return;

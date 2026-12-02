@@ -178,7 +178,7 @@
         <div id="stockAlerts" aria-live="polite" class="muted">No low-stock items.</div>
       </div>
       <div class="panel table-panel"><div class="table-wrap"><table>
-        <thead><tr><th scope="col" data-i18n="col.category">Category</th><th scope="col" data-i18n="col.product">Product</th><th scope="col" data-i18n="col.sku">SKU</th><th scope="col" data-i18n="products.barcode">Barcode</th><th scope="col" data-i18n="col.unitPrice">Selling Price</th><th scope="col">Cost Price</th><th scope="col">Reorder Level</th><th scope="col" data-i18n="col.openingStock">Opening Stock</th><th scope="col" data-i18n="col.actions">Actions</th></tr></thead>
+        <thead><tr><th scope="col" data-i18n="col.category">Category</th><th scope="col" data-i18n="col.product">Product</th><th scope="col" data-i18n="col.sku">SKU</th><th scope="col" data-i18n="products.barcode">Barcode</th><th scope="col" data-i18n="col.unitPrice">Selling Price</th><th scope="col">Cost Price</th><th scope="col">Reorder Level</th><th scope="col">VAT code</th><th scope="col" data-i18n="col.openingStock">Opening Stock</th><th scope="col" data-i18n="col.actions">Actions</th></tr></thead>
         <tbody id="productsBody"></tbody>
       </table></div></div>
     </section>
@@ -255,7 +255,8 @@
             <label><span>Product received</span><select id="purchaseProduct" required></select></label>
             <label><span>Quantity received (selling unit)</span><input id="purchaseQty" type="number" min="0.001" step="any" required></label>
             <label><span>Unit</span><select id="purchaseUnit"></select></label>
-            <label><span>Cost per selected unit</span><input id="purchaseUnitCost" type="number" min="0" step="any" required></label>
+            <label><span>Cost per selected unit (before VAT)</span><input id="purchaseUnitCost" type="number" min="0" step="any" required></label>
+            <label><span>Input VAT on invoice (amount)</span><input id="purchaseTaxAmount" type="number" min="0" step="any" value="0"></label>
             <label><span>Payment status</span><select id="purchaseStatus"><option value="paid">Paid</option><option value="unpaid">Unpaid / credit</option></select></label>
             <label><span>Payment method</span><select id="purchaseMethod"><option>Cash</option><option>Bank transfer</option><option>POS</option><option>Other</option></select></label>
             <label><span>Reference / invoice no.</span><input id="purchaseRef" maxlength="100"></label>
@@ -342,6 +343,7 @@
           <button id="runPLBtn" class="btn btn-light" type="button">Run report</button>
         </div>
         <div id="plSummary" class="cards"></div>
+        <div class="panel-head"><h3>VAT summary</h3></div><div id="vatSummary" class="cards"></div>
         <div class="panel-head"><h3>Cash flow movement</h3></div><div id="cashFlowSummary" class="cards"></div>
       </div>
       <div class="panel table-panel"><div class="panel-head"><h3>Consolidated branch performance</h3><span class="muted">All branches · selected date range</span></div><div id="branchPerformance"></div></div>
@@ -490,6 +492,7 @@
       <label><span data-i18n="products.price">Selling price</span><input id="pPrice" type="number" min="0" step="any" value="0" inputmode="decimal"></label>
       <label><span>Purchase / cost price per base unit</span><input id="pCostPrice" type="number" min="0" step="any" value="0" inputmode="decimal"></label>
       <label><span>Low-stock reorder level (base units)</span><input id="pReorderLevel" type="number" min="0" step="any" value="0" inputmode="decimal"></label>
+      <label><span>VAT treatment</span><select id="pTaxCode"><option value="standard">Standard VAT — 7.5%</option><option value="zero">Zero-rated — 0%</option><option value="exempt">VAT exempt — 0%</option></select></label>
       <label><span>Base stock unit (how stock is counted)</span><input id="pBaseUnit" maxlength="40" value="Piece" required></label>
       <label><span>Selling units and conversion to base unit</span><textarea id="pUnits" rows="5" maxlength="2000" placeholder="Piece=1&#10;Pack=6&#10;Carton=24"></textarea><button id="presetUnitsBtn" class="btn btn-light" type="button">Insert Nigerian market units</button><small class="muted">One unit per line: Unit name=quantity in base units. Example: Half bag=0.5. Set actual values used in your shop. Blank conversions are not activated.</small></label>
       <label><span>Currency</span><select id="pCurrency"><option value="NGN">NGN — Nigerian Naira (₦)</option><option value="USD">USD — US Dollar ($)</option><option value="GBP">GBP — British Pound (£)</option><option value="EUR">EUR — Euro (€)</option><option value="GHS">GHS — Ghanaian Cedi (₵)</option><option value="XAF">XAF — Central African CFA franc</option><option value="KES">KES — Kenyan Shilling</option><option value="ZAR">ZAR — South African Rand</option></select></label>

@@ -22,13 +22,14 @@
   }
   function total(){
     const subtotal=cart.reduce((n,x)=>n+x.total,0), discount=Math.max(0,Number($('posDiscount').value||0));
-    return {subtotal,discount,total:Math.max(0,subtotal-discount)};
+    const tax=cart.reduce((n,x)=>{const share=subtotal?discount*(x.total/subtotal):0;return n+Math.max(0,x.total-share)*Number(x.taxRate||0)/100;},0);
+    return {subtotal,discount,tax,taxable:Math.max(0,subtotal-discount),total:Math.max(0,subtotal-discount)+tax};
   }
   function renderCart(){
     const t=total(), cur=cart[0]?.currency||'NGN';
     $('posCart').innerHTML=cart.length?'<div class="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th><th></th></tr></thead><tbody>'+
       cart.map(x=>'<tr><td>'+esc(x.name)+'<small class="muted">'+esc(x.unit)+'</small></td><td>'+x.qty+'</td><td>'+money(x.unitPrice,cur)+'</td><td>'+money(x.total,cur)+'</td><td><button type="button" class="btn btn-danger pos-remove" data-id="'+esc(x.id)+'">Remove</button></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Cart is empty.</p>';
-    $('posTotal').innerHTML='<span>Subtotal '+esc(cur)+' · Discount '+money(t.discount,cur)+'</span><strong>'+money(t.total,cur)+'</strong>';
+    $('posTotal').innerHTML='<span>Subtotal '+money(t.subtotal,cur)+' · Discount '+money(t.discount,cur)+' · VAT '+money(t.tax,cur)+'</span><strong>'+money(t.total,cur)+'</strong>';
     $('posCheckoutBtn').disabled=!cart.length||t.total<=0;
   }
   function addItem(e){
@@ -37,7 +38,8 @@
     const opt=$('posUnit').selectedOptions[0], factor=Number(opt?.dataset.factor||0), unitPrice=Number($('posUnitPrice').value);
     if(!p||!(qty>0)||!(factor>0)||!Number.isFinite(unitPrice)||unitPrice<0) return SL().toast('Choose a product and enter a valid quantity and price.');
     if(cart.length&&cart[0].currency!==currencyOf(p)) return SL().toast('A single POS receipt can contain only one currency.');
-    const line={id:SL().uid('LINE'),productId:p.id,name:p.name,qty,unit,baseQty:qty*factor,factor,unitPrice,total:qty*unitPrice,currency:currencyOf(p),costPrice:Number(p.costPrice||0)};
+    const taxRate=Number.isFinite(Number(p.taxRate))?Number(p.taxRate):(p.taxCode==='zero'||p.taxCode==='exempt'?0:7.5);
+    const line={id:SL().uid('LINE'),productId:p.id,name:p.name,qty,unit,baseQty:qty*factor,factor,unitPrice,total:qty*unitPrice,taxRate,currency:currencyOf(p),costPrice:Number(p.costPrice||0)};
     cart.push(line); renderCart(); $('posQty').value='1';
   }
   function owner(){return ['owner','superadmin','staff'].includes(SL().account()?.role);}
@@ -51,7 +53,7 @@
     $('posReceipt').classList.remove('muted');
     $('posReceipt').innerHTML='<div class="receipt-head"><h2>'+esc(business)+'</h2><p>SALES RECEIPT</p><b>'+esc(sale.receiptNumber)+'</b><p>'+esc(sale.date)+' · '+esc(sale.branchName)+'</p></div>'+
       '<table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>'+sale.lines.map(x=>'<tr><td>'+esc(x.name)+'<small>'+esc(x.unit)+'</small></td><td>'+x.qty+'</td><td>'+money(x.total,sale.currency)+'</td></tr>').join('')+'</tbody></table>'+
-      '<div class="receipt-total"><p>Subtotal: '+money(sale.subtotal,sale.currency)+'</p><p>Discount: '+money(sale.discount,sale.currency)+'</p><h3>Total paid: '+money(sale.amount,sale.currency)+'</h3><p>Payment: '+esc(sale.paymentMethod)+'</p><p>Thank you for your patronage.</p></div>';
+      '<div class="receipt-total"><p>Subtotal: '+money(sale.subtotal,sale.currency)+'</p><p>Discount: '+money(sale.discount,sale.currency)+'</p><p>VAT: '+money(sale.taxAmount,sale.currency)+'</p><h3>Total paid: '+money(sale.amount,sale.currency)+'</h3><p>Payment: '+esc(sale.paymentMethod)+'</p><p>Thank you for your patronage.</p></div>';
     $('posPrintBtn').disabled=false;
   }
   function checkout(){
@@ -67,13 +69,13 @@
       cart.forEach((line,index)=>{
         const lineDiscount=index===cart.length-1?discountRemaining:Math.min(discountRemaining,t.subtotal? t.discount*(line.total/t.subtotal):0);
         discountRemaining-=lineDiscount;
-        const net=Math.max(0,line.total-lineDiscount);
+        const net=Math.max(0,line.total-lineDiscount), taxAmount=net*Number(line.taxRate||0)/100;
         SL().recordCashSale(line.productId,line.baseQty,net,saleId+'-'+line.id);
-        applied.push({...line,total:net,discount:lineDiscount});
+        applied.push({...line,total:net,taxAmount,discount:lineDiscount});
       });
       const sale={id:saleId,kind:'posSale',date:SL().today(),branchId:branch(),branchName:branchName(),name:'POS Sale',receiptNumber,
-        amount:t.total,subtotal:t.subtotal,discount:t.discount,currency,paymentMethod,status:'paid',lines:applied.map(x=>({
-          productId:x.productId,description:x.name,qty:x.qty,baseQty:x.baseQty,unit:x.unit,unitPrice:x.unitPrice,total:x.total
+        amount:t.total,subtotal:t.subtotal,discount:t.discount,taxAmount:t.tax,currency,paymentMethod,status:'paid',lines:applied.map(x=>({
+          productId:x.productId,description:x.name,qty:x.qty,baseQty:x.baseQty,unit:x.unit,unitPrice:x.unitPrice,taxRate:x.taxRate,taxAmount:x.taxAmount,total:x.total
         })),createdAt:stamp,updatedAt:stamp};
       saleRecord=sale;
       const all=[...originalSales,sale];
