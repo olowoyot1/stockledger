@@ -285,6 +285,13 @@
         <button id="saveSettingsBtn" class="btn btn-primary" type="button" data-i18n="set.save">Save Login Settings</button>
         <div id="settingsMessage" class="notice" role="status"></div>
       </div>
+      <div id="subscriptionPanel" class="panel settings-panel">
+        <h3>Renew StockLedger subscription</h3>
+        <p id="subscriptionSummary" class="muted">₦1,500 per user per month. Your staff seats are included in the total.</p>
+        <label><span>Subscription period</span><select id="subscriptionMonths"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></label>
+        <button id="payNowBtn" class="btn btn-primary" type="button">Pay securely with Paystack</button>
+        <div id="subscriptionMessage" class="notice" role="status"></div>
+      </div>
       <div id="teamPanel" class="panel settings-panel hidden">
         <h3 data-i18n="team.title">Team &amp; billing</h3>
         <p id="billSummary" class="muted"></p>
@@ -368,5 +375,6 @@
 <script src="/team.js"></script>
 <script src="/debtors.js"></script>
 <script src="/finance.js"></script>
+<script src="/billing.js"></script>
 </body>
 </html>
