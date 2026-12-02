@@ -282,7 +282,9 @@
       const stamp=now(), record={id:id('ADJ'),kind:'adjustment',date:SL().today(),branchId:activeBranch(),productId:p.id,name:p.name,qty,unit:p.baseUnit||'Piece',baseQty:qty,reason:$('countReason').value.trim(),status:'posted',createdAt:stamp,updatedAt:stamp};
       try {
         const branchDays=SL().getBranchDays(activeBranch()), prior=branchDays[SL().today()]?.rows?.find(r=>String(r.id)===String(p.id));
-        const before=prior ? Number(prior.closing||0) : Number(p.opening||0);
+        const previousDate=Object.keys(branchDays).filter(d=>d<SL().today() && branchDays[d]?.rows?.some(r=>String(r.id)===String(p.id))).sort().pop();
+        const previousRow=previousDate ? branchDays[previousDate].rows.find(r=>String(r.id)===String(p.id)) : null;
+        const before=prior ? Number(prior.closing||0) : (previousRow ? Number(previousRow.closing||0) : Number(p.opening||0));
         SL().setBranchStock(p.id,qty,activeBranch());
         const all=adjustments(); all.push(record); write(keys().adjustments,all);
         const delta=Math.abs(qty-before), currency=p.currency||'NGN';
