@@ -255,10 +255,13 @@
     const ps = inBranch(purchases()).filter(x => x.date >= start && x.status !== 'void');
     const es = inBranch(expenses()).filter(x => x.date >= start && x.status !== 'void');
     const cs = inBranch(cashEntries()).filter(x => x.date >= start && x.status !== 'void');
-    $('finPurchases').textContent = money(ps.reduce((n,x)=>n+Number(x.amount||0),0));
-    $('finExpenses').textContent = money(es.reduce((n,x)=>n+Number(x.amount||0),0));
-    $('finCashNet').textContent = money(cs.reduce((n,x)=>n+(x.direction==='in'?1:-1)*Number(x.amount||0),0));
-    $('finPayables').textContent = money(Math.max(0, inBranch(purchases()).filter(x=>x.status==='unpaid' && (x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)-inBranch(supplierPayments()).filter(x=>(x.currency||'NGN')==='NGN').reduce((n,x)=>n+Number(x.amount||0),0)));
+    const totals=(rows,fn)=>{const out={};rows.forEach(x=>{const cur=x.currency||'NGN';out[cur]=(out[cur]||0)+fn(x);});return Object.entries(out).map(([cur,v])=>money(v,cur)).join(' · ')||money(0);};
+    $('finPurchases').textContent = totals(ps,x=>Number(x.amount||0));
+    $('finExpenses').textContent = totals(es,x=>Number(x.amount||0));
+    $('finCashNet').textContent = totals(cs,x=>(x.direction==='in'?1:-1)*Number(x.amount||0));
+    const payables=[...inBranch(purchases()).filter(x=>x.status==='unpaid'),...inBranch(supplierPayments()).map(x=>({...x,amount:-Number(x.amount||0)}))];
+    const dueBy={};payables.forEach(x=>{const cur=x.currency||'NGN';dueBy[cur]=(dueBy[cur]||0)+Number(x.amount||0);});
+    $('finPayables').textContent = Object.entries(dueBy).filter(([,v])=>v>0.005).map(([cur,v])=>money(v,cur)).join(' · ')||money(0);
   }
   function render() {
     if (!$('finance') || !SL()) return;
