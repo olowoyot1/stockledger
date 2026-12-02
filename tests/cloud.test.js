@@ -342,6 +342,8 @@ test('staff: owner adds, staff signs in, staff is restricted, owner removes', as
   assert.equal(blocked.body.code, 'FORBIDDEN');
   const financeBlocked = await call({ action: 'push', expenses: [{ id: 'E1', name: 'Rent', amount: 100 }] }, staff.body.token);
   assert.equal(financeBlocked.status, 403);
+  const journalBlocked = await call({ action: 'push', journalEntries: [{ id: 'J1', date: '2026-12-01', lines: [] }] }, staff.body.token);
+  assert.equal(journalBlocked.status, 403);
   // Staff can still submit daily operational records without changing master data.
   const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) } }, staff.body.token);
   assert.equal(daily.status, 200);
