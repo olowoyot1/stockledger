@@ -12,7 +12,7 @@ const I = handler._internals;
 const { makeFakeDb } = require('./helpers/fakeSupabase');
 
 let db, realFetch = globalThis.fetch;
-test.beforeEach(() => { db = makeFakeDb(); globalThis.fetch = db.fakeFetch; });
+test.beforeEach(() => { db = makeFakeDb(); globalThis.fetch = db.fakeFetch; I._resetRateLimits(); });
 test.after(() => { globalThis.fetch = realFetch; });
 
 let ipCounter = 0;
