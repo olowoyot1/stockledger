@@ -97,7 +97,7 @@
     sales.push({ id: saleId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', netAmount:netTotal, taxAmount, taxRate, items: [{ productId: p.id, name: p.name, qty, unitPrice: price, total }], total, paid, dueDate: val('crSaleDue') || SL().today(), notes: val('crSaleNotes').trim(), createdAt: now, updatedAt: now });
     let paymentId=null;
     if (paid > 0) { paymentId=mk('P'); const payment={ id: paymentId, date: SL().today(), branchId, debtorId, currency:p.currency||'NGN', amount: paid, method: 'At sale', reference: t('cr.atSale'), notes: t('cr.paymentAtSale'), createdAt: now, updatedAt: now }; payments.push(payment); cashEntries.push({id:mk('CASH'),kind:'cash',date:payment.date,branchId,name:'Customer payment — '+d.name,amount:paid,direction:'in',paymentMethod:'Cash',currency:payment.currency||'NGN',reference:payment.reference,sourceId:payment.id,createdAt:now,updatedAt:now}); }
-    try { SL().recordCreditSale(p.id,qty,netTotal,saleId); }
+    try { sales[sales.length-1].batchAllocations=SL().recordCreditSale(p.id,qty,netTotal,saleId); }
     catch(err) { sales.pop(); if(paymentId) payments.pop(); SL().toast(err.message || t('cr.saleInvalid')); return; }
     if (persist()) { SL().toast(t('cr.saleDone', { amount: money(total - paid) })); render(); }
     else { sales.pop(); if(paymentId) { payments.pop(); cashEntries.pop(); } SL().reverseCreditSale(p.id,saleId,qty,netTotal); }

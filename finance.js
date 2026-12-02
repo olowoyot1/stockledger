@@ -118,12 +118,12 @@
       (byNewest(transfers().filter(x=>x.fromBranchId===activeBranch() || x.toBranchId===activeBranch())).slice(0,30).map(x => '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.name)+'</td><td>'+esc(branchRecords().find(b=>b.id===x.fromBranchId)?.name||'')+'</td><td>'+esc(branchRecords().find(b=>b.id===x.toBranchId)?.name||'')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td></tr>').join('') || '<tr><td colspan="5" class="muted">No transfers recorded.</td></tr>') + '</tbody></table></div>';
     $('adjustmentTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Counted</th><th>Reason</th></tr></thead><tbody>' +
       (byNewest(inBranch(adjustments())).slice(0,30).map(x => '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.name)+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+esc(x.reason||'')+'</td></tr>').join('') || '<tr><td colspan="4" class="muted">No stock counts recorded.</td></tr>') + '</tbody></table></div>';
-    const todayDate = SL().today(), expiring = inBranch(batches()).filter(x=>x.expiryDate).sort((a,b)=>String(a.expiryDate).localeCompare(String(b.expiryDate)));
+    const todayDate = SL().today(), expiring = inBranch(batches()).filter(x=>x.expiryDate&&Number(x.remainingBaseQty??x.baseQty)>0).sort((a,b)=>String(a.expiryDate).localeCompare(String(b.expiryDate)));
     const daysLeft = date => Math.ceil((new Date(date+'T00:00:00').getTime()-new Date(todayDate+'T00:00:00').getTime())/86400000);
     const overdue = expiring.filter(x=>daysLeft(x.expiryDate)<0).length, soon = expiring.filter(x=>daysLeft(x.expiryDate)>=0 && daysLeft(x.expiryDate)<=30).length;
     $('expirySummary').textContent = overdue+' expired · '+soon+' expiring in 30 days';
-    $('batchTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Received</th><th>Expiry</th><th>Status</th></tr></thead><tbody>' +
-      (expiring.map(x => { const left=daysLeft(x.expiryDate), status=left<0?'Expired':left<=30?'Expiring soon':'In date'; return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.batchNumber||'—')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+esc(x.expiryDate)+'</td><td>'+status+'</td></tr>'; }).join('') || '<tr><td colspan="5" class="muted">No batch expiry dates registered.</td></tr>') + '</tbody></table></div>';
+    $('batchTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Received</th><th>Remaining (base units)</th><th>Expiry</th><th>Status</th></tr></thead><tbody>' +
+      (expiring.map(x => { const left=daysLeft(x.expiryDate), status=left<0?'Expired':left<=30?'Expiring soon':'In date'; return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.batchNumber||'—')+'</td><td>'+Number(x.qty||0)+' '+esc(x.unit||'')+'</td><td>'+Number(x.remainingBaseQty??x.baseQty??0)+'</td><td>'+esc(x.expiryDate)+'</td><td>'+status+'</td></tr>'; }).join('') || '<tr><td colspan="6" class="muted">No batch expiry dates registered.</td></tr>') + '</tbody></table></div>';
   }
   function renderTables() {
     $('purchaseTable').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Reference</th></tr></thead><tbody>' +
@@ -430,7 +430,7 @@
       try {
         SL().receiveStock(p.id,baseQty);
         const all=purchases(); all.push(record); write(keys().purchases,all);
-        if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
+        if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,remainingBaseQty:baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
         const payCode=status==='paid'?cashCode(record.paymentMethod):'2000';
         if (grossTotal>0) { const lines=[journalLine('1200',total,0,record.currency)]; if(taxAmount>0) lines.push(journalLine('1300',taxAmount,0,record.currency)); lines.push(journalLine(payCode,0,grossTotal,record.currency)); postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),lines); }
         if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:grossTotal,currency:record.currency,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }

@@ -70,12 +70,12 @@
         const lineDiscount=index===cart.length-1?discountRemaining:Math.min(discountRemaining,t.subtotal? t.discount*(line.total/t.subtotal):0);
         discountRemaining-=lineDiscount;
         const net=Math.max(0,line.total-lineDiscount), taxAmount=net*Number(line.taxRate||0)/100;
-        SL().recordCashSale(line.productId,line.baseQty,net,saleId+'-'+line.id);
-        applied.push({...line,total:net,taxAmount,discount:lineDiscount});
+        const batchAllocations=SL().recordCashSale(line.productId,line.baseQty,net,saleId+'-'+line.id);
+        applied.push({...line,total:net,taxAmount,discount:lineDiscount,batchAllocations});
       });
       const sale={id:saleId,kind:'posSale',date:SL().today(),branchId:branch(),branchName:branchName(),name:'POS Sale',receiptNumber,
         amount:t.total,subtotal:t.subtotal,discount:t.discount,taxAmount:t.tax,currency,paymentMethod,status:'paid',lines:applied.map(x=>({
-          productId:x.productId,description:x.name,qty:x.qty,baseQty:x.baseQty,unit:x.unit,unitPrice:x.unitPrice,taxRate:x.taxRate,taxAmount:x.taxAmount,total:x.total
+          productId:x.productId,description:x.name,qty:x.qty,baseQty:x.baseQty,unit:x.unit,unitPrice:x.unitPrice,taxRate:x.taxRate,taxAmount:x.taxAmount,total:x.total,batchAllocations:x.batchAllocations
         })),createdAt:stamp,updatedAt:stamp};
       saleRecord=sale;
       const all=[...originalSales,sale];
