@@ -342,6 +342,7 @@
           <button id="runPLBtn" class="btn btn-light" type="button">Run report</button>
         </div>
         <div id="plSummary" class="cards"></div>
+        <div class="panel-head"><h3>Cash flow movement</h3></div><div id="cashFlowSummary" class="cards"></div>
       </div>
       <div class="panel table-panel"><div class="panel-head"><h3>Consolidated branch performance</h3><span class="muted">All branches · selected date range</span></div><div id="branchPerformance"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Trial balance</h3></div><div id="trialBalance"></div></div>
@@ -362,6 +363,15 @@
       <div class="panel table-panel"><div class="panel-head"><h3>Recent purchases</h3></div><div id="purchaseTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Recent expenses</h3></div><div id="expenseTable"></div></div>
       <div class="panel table-panel"><div class="panel-head"><h3>Cashbook</h3></div><div id="cashTable"></div></div>
+      <div class="panel">
+        <div class="panel-head"><h3>Bank reconciliation</h3><span class="muted">Import a bank CSV with Date, Description, Amount, Reference and optional Currency columns.</span></div>
+        <div class="inline-fields">
+          <label><span>Bank statement CSV</span><input id="bankStatementFile" type="file" accept=".csv,text/csv"></label>
+          <button id="importBankStatementBtn" class="btn btn-primary" type="button">Import &amp; auto-match</button>
+        </div>
+        <div id="bankReconciliationSummary" class="cards"></div>
+        <div id="bankReconciliationTable"></div>
+      </div>
     </section>
     <section id="credit" class="tab-section">
       <div class="page-head"><div><h2 data-i18n="cr.title">Credit Sales &amp; Debtors</h2></div></div>
