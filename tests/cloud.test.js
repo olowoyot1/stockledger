@@ -158,6 +158,14 @@ test('credit sales and customer payments retain branch and currency attribution'
   assert.equal(s.payments[0].currency,'USD');
 });
 
+test('POS receipts retain receipt numbers and converted line quantities', () => {
+  const s=I.cleanState({posSales:[{id:'POS-1',kind:'posSale',date:'2026-12-01',branchId:'MAIN',name:'POS Sale',receiptNumber:'SL-ABC123',amount:1800,currency:'NGN',paymentMethod:'Cash',status:'paid',lines:[{productId:'P1',description:'Rice',qty:2,baseQty:100,unit:'Bag',unitPrice:900,total:1800}]}]});
+  assert.equal(s.posSales.length,1);
+  assert.equal(s.posSales[0].receiptNumber,'SL-ABC123');
+  assert.equal(s.posSales[0].lines[0].baseQty,100);
+  assert.equal(s.posSales[0].lines[0].unitPrice,900);
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
@@ -359,6 +367,8 @@ test('staff: owner adds, staff signs in, staff is restricted, owner removes', as
     { accountId: 'A4000', accountCode: '4000', accountName: 'Sales', debit: 0, credit: 100, currency: 'NGN' }
   ] }] }, staff.body.token);
   assert.equal(journalBlocked.status, 403);
+  const posBlocked = await call({ action: 'push', posSales: [{ id: 'POS-1', date: '2026-12-01', branchId: 'MAIN', name: 'POS Sale', receiptNumber: 'SL-ABC123', amount: 100, lines: [{ productId: 'P1', description: 'Item', qty: 1, baseQty: 1, unitPrice: 100, total: 100 }] }] }, staff.body.token);
+  assert.equal(posBlocked.status, 403);
   // Staff can still submit daily operational records without changing master data.
   const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) } }, staff.body.token);
   assert.equal(daily.status, 200);

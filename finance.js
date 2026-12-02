@@ -23,6 +23,7 @@
   const accounts = () => records(keys().accounts);
   const journals = () => records(keys().journals);
   const supplierPayments = () => records(keys().supplierPayments);
+  const posSales = () => records(keys().posSales);
   const products = () => records(keys().products);
   const DEFAULT_ACCOUNTS = [
     ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],['1150','Sales Clearing','asset','debit'],
@@ -187,6 +188,13 @@
         [journalLine(cashCode(p.method),Number(p.amount),0,currency),journalLine('1100',0,Number(p.amount),currency)]);
     });
   }
+  function syncPosJournals() {
+    posSales().filter(s=>(s.branchId||'MAIN')===activeBranch() && Number(s.amount||0)>0).forEach(s=>{
+      const currency=/^[A-Z]{3}$/.test(String(s.currency||''))?s.currency:'NGN';
+      postJournal('POS-'+s.id,s.date||SL().today(),'POS receipt — '+(s.receiptNumber||s.id),'posSale',s.id,activeBranch(),
+        [journalLine(cashCode(s.paymentMethod),Number(s.amount),0,currency),journalLine('1150',0,Number(s.amount),currency)]);
+    });
+  }
   function renderAccounting() {
     $('accountTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead><tbody>'+accounts().map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td></tr>').join('')+'</tbody></table></div>';
     const contra=accounts().filter(a=>a.active && !['1000','1010'].includes(a.code));
@@ -267,7 +275,7 @@
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
     ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm','manualJournalForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
-    if (owner) { ensureAccounts(); syncSalesJournals(); syncCreditJournals(); }
+    if (owner) { ensureAccounts(); syncSalesJournals(); syncCreditJournals(); syncPosJournals(); }
     renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
@@ -409,6 +417,7 @@
   document.addEventListener('sl:ready', bind);
   document.addEventListener('sl:dayPersisted', () => { if (SL()?.account()?.role !== 'staff') { syncSalesJournals(); syncCreditJournals(); } renderAccounting(); });
   document.addEventListener('sl:creditPersisted', () => { if (SL()?.account()?.role !== 'staff') syncCreditJournals(); renderAccounting(); });
+  document.addEventListener('sl:posPersisted', () => { if (SL()?.account()?.role !== 'staff') syncPosJournals(); renderAccounting(); });
   document.addEventListener('sl:data', render);
   document.addEventListener('sl:account', render);
   document.addEventListener('sl:branch', render);
