@@ -271,6 +271,10 @@
       if(a.type==='expense') { const value=Number(line.debit||0)-Number(line.credit||0); sums[cur].expenses+=value; if(a.code==='5000') sums[cur].cogs+=value; }
     }));
     $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
+    const vat={};
+    inBranch(posSales()).filter(s=>s.date>=start&&s.date<=end).forEach(s=>{const cur=s.currency||'NGN';vat[cur] ||= {output:0,input:0};vat[cur].output+=Number(s.taxAmount||0);});
+    inBranch(purchases()).filter(p=>p.date>=start&&p.date<=end).forEach(p=>{const cur=p.currency||'NGN';vat[cur] ||= {output:0,input:0};vat[cur].input+=Number(p.taxAmount||0);});
+    $('vatSummary').innerHTML=Object.entries(vat).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' output VAT</span><strong>'+money(x.output,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' input VAT</span><strong>'+money(x.input,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' net VAT payable / credit</span><strong>'+money(x.output-x.input,cur)+'</strong></div>').join('')||'<p class="muted">No VAT transactions in this date range.</p>';
     const cashFlow={};
     entries.forEach(j=>j.lines.forEach(line=>{
       if(!['1000','1010'].includes(String(line.accountCode))) return;
@@ -413,9 +417,9 @@
       const qty=Number($('purchaseQty').value), unit=$('purchaseUnit').value;
       const factor=Number($('purchaseUnit').selectedOptions[0]?.dataset.factor || 0), unitCost=Number($('purchaseUnitCost').value);
       if(!p||!supplier||!(qty>0)||!(factor>0)||!(unitCost>=0)) return notify('Complete the supplier, product, quantity and cost fields.');
-      const total=qty*unitCost, baseQty=qty*factor, stamp=now(), status=$('purchaseStatus').value;
+      const total=qty*unitCost, taxAmount=Math.max(0,Number($('purchaseTaxAmount').value||0)), grossTotal=total+taxAmount, baseQty=qty*factor, stamp=now(), status=$('purchaseStatus').value;
       const batchNumber=$('purchaseBatchNumber').value.trim(), expiryDate=$('purchaseExpiryDate').value;
-      const record={id:id('PUR'),kind:'purchase',date:dateVal('purchaseDate'),branchId:activeBranch(),supplierId:supplier.id,productId:p.id,name:p.name,qty,unit,baseQty,unitCost,amount:total,currency:p.currency||'NGN',status,paymentMethod:$('purchaseMethod').value,reference:$('purchaseRef').value.trim(),batchNumber,expiryDate,createdAt:stamp,updatedAt:stamp,lines:[{productId:p.id,description:p.name,qty,unit,unitCost,total}]};
+      const record={id:id('PUR'),kind:'purchase',date:dateVal('purchaseDate'),branchId:activeBranch(),supplierId:supplier.id,productId:p.id,name:p.name,qty,unit,baseQty,unitCost,amount:grossTotal,inventoryAmount:total,taxAmount,currency:p.currency||'NGN',status,paymentMethod:$('purchaseMethod').value,reference:$('purchaseRef').value.trim(),batchNumber,expiryDate,createdAt:stamp,updatedAt:stamp,lines:[{productId:p.id,description:p.name,qty,unit,unitCost,total}]};
       const branchDaysBefore=SL().getBranchDays(activeBranch()), todayRow=branchDaysBefore[SL().today()]?.rows?.find(r=>String(r.id)===String(p.id));
       const previousDate=Object.keys(branchDaysBefore).filter(d=>d<SL().today() && branchDaysBefore[d]?.rows?.some(r=>String(r.id)===String(p.id))).sort().pop();
       const previousRow=previousDate ? branchDaysBefore[previousDate].rows.find(r=>String(r.id)===String(p.id)) : null;
@@ -427,8 +431,8 @@
         const all=purchases(); all.push(record); write(keys().purchases,all);
         if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
         const payCode=status==='paid'?cashCode(record.paymentMethod):'2000';
-        if (total>0) postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),[journalLine('1200',total,0,record.currency),journalLine(payCode,0,total,record.currency)]);
-        if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
+        if (grossTotal>0) { const lines=[journalLine('1200',total,0,record.currency)]; if(taxAmount>0) lines.push(journalLine('1300',taxAmount,0,record.currency)); lines.push(journalLine(payCode,0,grossTotal,record.currency)); postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),lines); }
+        if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:grossTotal,currency:record.currency,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
         SL().updateProductCost(p.id,weightedCost);
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
       } catch(err) { notify(err.message || 'Could not record purchase.'); }
