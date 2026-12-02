@@ -244,7 +244,9 @@
       storeAccount(out.account);
       if (out.exists && out.data) {
         const remote = out.data;
-        if (remote.resetAt && remote.resetAt !== read(KEYS.epoch, '')) { wipeLocal(); localStorage.setItem(KEYS.epoch, JSON.stringify(remote.resetAt)); }
+        if (remote.resetAt && remote.resetAt !== read(KEYS.epoch, '')) {
+          wipeLocal(); localStorage.setItem(KEYS.epoch, JSON.stringify(remote.resetAt));
+        }
         const localDebtors = read(KEYS.debtors, []), localSales = read(KEYS.credit, []), localPayments = read(KEYS.payments, []);
         const ledgerKeys = [[KEYS.suppliers, 'suppliers'], [KEYS.purchases, 'purchases'], [KEYS.expenses, 'expenses'], [KEYS.cash, 'cashEntries'], [KEYS.branches, 'branches']];
         const localLedger = Object.fromEntries(ledgerKeys.map(([key, field]) => [field, read(key, [])]));
@@ -252,21 +254,41 @@
         const gone = new Set(deletedProductIds);
         products = (dirty.p ? mergeRecords(products, remote.products) : mergeRecords(remote.products, products)).filter(p => !gone.has(String(p.id)));
         ensureSkus();
-        Object.entries(remote.deletedDays || {}).forEach(([d, at]) => { if (!deletedDays[d] || at > deletedDays[d]) deletedDays[d] = at; });
-        days = applyTombstones(mergeDays(days, remote.days || {}), deletedDays);
+
+        branchDays[activeBranchId] = days;
+        branchDeletedDays[activeBranchId] = deletedDays;
+        const remoteBranchDays = remote.branchDays && typeof remote.branchDays === 'object' ? remote.branchDays : {};
+        const remoteBranchDeleted = remote.branchDeletedDays && typeof remote.branchDeletedDays === 'object' ? remote.branchDeletedDays : {};
+        remoteBranchDays.MAIN = mergeDays(remote.days || {}, remoteBranchDays.MAIN || {});
+        remoteBranchDeleted.MAIN = { ...(remote.deletedDays || {}), ...(remoteBranchDeleted.MAIN || {}) };
+        const allBranches = new Set([...Object.keys(branchDays), ...Object.keys(remoteBranchDays), ...Object.keys(branchDeletedDays), ...Object.keys(remoteBranchDeleted), 'MAIN']);
+        const mergedDays = {}, mergedDeleted = {};
+        allBranches.forEach(id => {
+          const tombs = { ...(branchDeletedDays[id] || {}), ...(remoteBranchDeleted[id] || {}) };
+          const merged = applyTombstones(mergeDays(branchDays[id] || {}, remoteBranchDays[id] || {}), tombs);
+          mergedDays[id] = merged; mergedDeleted[id] = tombs;
+        });
+        branchDays = mergedDays; branchDeletedDays = mergedDeleted;
+        days = branchDays[activeBranchId] || {}; deletedDays = branchDeletedDays[activeBranchId] || {};
         const debtors = mergeCreditRecords(localDebtors, remote.debtors), creditSales = mergeCreditRecords(localSales, remote.creditSales), payments = mergeCreditRecords(localPayments, remote.payments);
+        const mergedLedger = Object.fromEntries(ledgerKeys.map(([key, field]) => [field, mergeCreditRecords(localLedger[field], remote[field] || [])]));
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-        needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || []) || !same(days, remote.days || {}) || !same(deletedDays, remote.deletedDays || {})
+        needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || [])
+          || !same(branchDays, { ...(remote.branchDays || {}), MAIN: mergeDays(remote.days || {}, remote.branchDays?.MAIN || {}) })
+          || !same(branchDeletedDays, remote.branchDeletedDays || {})
           || !same(debtors, remote.debtors || []) || !same(creditSales, remote.creditSales || []) || !same(payments, remote.payments || [])
-          || ledgerKeys.some(([key, field]) => !same(mergeCreditRecords(localLedger[field], remote[field] || []), remote[field] || []));
+          || ledgerKeys.some(([key, field]) => !same(mergedLedger[field], remote[field] || []));
         write(KEYS.debtors, debtors); write(KEYS.credit, creditSales); write(KEYS.payments, payments);
-        ledgerKeys.forEach(([key, field]) => write(key, mergeCreditRecords(localLedger[field], remote[field] || [])));
-        write(KEYS.products, products); write(KEYS.deleted, deletedProductIds); write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
+        ledgerKeys.forEach(([key, field]) => write(key, mergedLedger[field]));
+        write(KEYS.products, products); write(KEYS.deleted, deletedProductIds);
+        write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
+        write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
         renderAll();
         document.dispatchEvent(new CustomEvent('sl:data'));
+        document.dispatchEvent(new CustomEvent('sl:branches'));
         status('status.cloudLoaded', 'saved');
       } else {
-        needsPush = true; // first device initialises the cloud from its local records
+        needsPush = true;
       }
     } catch (e) {
       console.warn('Cloud load unavailable:', e);
@@ -274,7 +296,6 @@
     } finally { cloud.pulling = false; pulling = false; }
     if (needsPush || cloud.queued) await cloudPush();
   }
-
   /* ---------------- rendering: sales ---------------- */
   function locked() { const d = curDate(); return !canEdit() || (!!days[d]?.savedAt && ui.edit !== d); }
 
