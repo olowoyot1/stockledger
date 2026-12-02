@@ -1074,6 +1074,7 @@
   }
   function transferStock(productId, baseQty, fromBranchId, toBranchId) {
     if (!guard()) return false;
+    if (!['owner','superadmin'].includes(account().role)) throw new Error('Only the business owner can transfer stock between branches.');
     const product = products.find(p => String(p.id) === String(productId)), qty = num(baseQty);
     if (!product || !qty || !fromBranchId || !toBranchId || fromBranchId === toBranchId) throw new Error('Choose a product, quantity and two different branches.');
     const fromBefore = JSON.parse(JSON.stringify(branchDays[fromBranchId] || {}));
@@ -1094,6 +1095,7 @@
   }
   function setBranchStock(productId, countedQty, branchId = activeBranchId) {
     if (!guard()) return false;
+    if (!['owner','superadmin'].includes(account().role)) throw new Error('Only the business owner can approve physical stock counts.');
     const product = products.find(p => String(p.id) === String(productId)), qty = Number(countedQty);
     if (!product || !Number.isFinite(qty) || qty < 0) throw new Error('Choose a product and enter a valid counted stock quantity.');
     applyBranchMovement(branchId, product, 'stockCount', qty);
