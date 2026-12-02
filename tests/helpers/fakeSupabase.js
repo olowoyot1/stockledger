@@ -3,14 +3,30 @@ const crypto = require('node:crypto');
 
 // In-memory stand-in for Supabase's PostgREST API (unique constraints, filters, upserts).
 function makeFakeDb() {
-  const tables = { dc_workspaces: [], dc_members: [], delite_cravings_state: [], dc_audit_logs: [] };
-  const unique = { dc_workspaces: ['username'], dc_members: ['username'], delite_cravings_state: ['id'], dc_audit_logs: [] };
+  const tables = { dc_workspaces: [], dc_members: [], delite_cravings_state: [], dc_audit_logs: [], dc_rate_limits: [] };
+  const unique = { dc_workspaces: ['username'], dc_members: ['username'], delite_cravings_state: ['id'], dc_audit_logs: [], dc_rate_limits: ['rate_key'] };
   let hook = null;
   const fakeFetch = async (url, opts = {}) => {
     const u = new URL(url);
     const table = u.pathname.split('/').pop();
-    const rows = tables[table];
     const method = opts.method || 'GET';
+    if (u.pathname.endsWith('/rpc/dc_rate_limit') && method === 'POST') {
+      const args = JSON.parse(opts.body), now = Date.now();
+      let row = tables.dc_rate_limits.find(x => x.rate_key === args.p_key);
+      if (args.p_reset) {
+        tables.dc_rate_limits = tables.dc_rate_limits.filter(x => x.rate_key !== args.p_key);
+        return { ok: true, status: 200, text: async () => '0' };
+      }
+      if (args.p_increment) {
+        if (!row) { row = { rate_key: args.p_key, hits: 0, window_started_at: now }; tables.dc_rate_limits.push(row); }
+        if (now - row.window_started_at >= args.p_window_seconds * 1000) { row.hits = 1; row.window_started_at = now; }
+        else row.hits++;
+        return { ok: true, status: 200, text: async () => String(row.hits) };
+      }
+      const count = row && now - row.window_started_at < args.p_window_seconds * 1000 ? row.hits : 0;
+      return { ok: true, status: 200, text: async () => String(count) };
+    }
+    const rows = tables[table];
     const filters = [...u.searchParams.entries()].filter(([k]) => !['select', 'order'].includes(k));
     const match = r => filters.every(([k, v]) => String(r[k]) === v.replace(/^eq\./, ''));
     const respond = (status, body) => ({ ok: status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
