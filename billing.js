@@ -38,10 +38,15 @@
       try {
         const out=await SL.api('getAutoRenewStatus'), sub=out.subscription;
         if(sub?.status==='active') {
+          $('autoRenewSubscription').checked=true;
           $('autoRenewStatus').textContent='Automatic renewal is active'+(sub.last4?' · card ending '+sub.last4:'')+'. Next charge date: '+String(sub.next_payment_at||'').slice(0,10)+'.';
           $('cancelAutoRenewBtn').classList.remove('hidden');
         } else {
-          $('autoRenewStatus').textContent=sub?.status==='past_due'?'Automatic renewal needs attention. Please update your payment method.':'Automatic renewal is not active.';
+          $('autoRenewSubscription').checked=false;
+          $('autoRenewStatus').textContent=sub?.status==='past_due'?'Automatic renewal needs attention after repeated payment failures. Please renew manually.':
+            sub?.status==='action_required'?'Your bank requires an additional payment authorisation. Please renew manually.':
+            sub?.status==='pending_activation'?'Payment received; subscription activation is being confirmed.':
+            sub?.status==='cancelled'?'Automatic renewal is cancelled.':'Automatic renewal is not active.';
           $('cancelAutoRenewBtn').classList.add('hidden');
         }
       } catch(e) { $('autoRenewStatus').textContent='Automatic renewal status is unavailable.'; }
