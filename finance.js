@@ -199,6 +199,8 @@
     if (!$('finance') || $('finance').dataset.bound) return;
     $('finance').dataset.bound = '1';
     ['purchaseDate','expenseDate','cashDate','supplierPaymentDate'].forEach(id => { $(id).value = SL().today(); });
+    $('plFrom').value = monthStart(); $('plTo').value = SL().today();
+    $('runPLBtn').addEventListener('click', renderAccounting);
     if (!branchRecords().length) {
       write(keys().branches, [{ id: 'MAIN', name: 'Main Branch', createdAt: now(), updatedAt: now() }]);
     }
@@ -274,7 +276,19 @@
       const p=products().find(x=>String(x.id)===String($('countProduct').value)), qty=Number($('countQty').value);
       if(!p || !Number.isFinite(qty) || qty<0) return notify('Choose a product and enter the physical count.');
       const stamp=now(), record={id:id('ADJ'),kind:'adjustment',date:SL().today(),branchId:activeBranch(),productId:p.id,name:p.name,qty,unit:p.baseUnit||'Piece',baseQty:qty,reason:$('countReason').value.trim(),status:'posted',createdAt:stamp,updatedAt:stamp};
-      try { SL().setBranchStock(p.id,qty,activeBranch()); const all=adjustments(); all.push(record); write(keys().adjustments,all); e.target.reset(); render(); notify('Physical stock count saved.'); }
+      try {
+        const branchDays=SL().getBranchDays(activeBranch()), prior=branchDays[SL().today()]?.rows?.find(r=>String(r.id)===String(p.id));
+        const before=prior ? Number(prior.closing||0) : Number(p.opening||0);
+        SL().setBranchStock(p.id,qty,activeBranch());
+        const all=adjustments(); all.push(record); write(keys().adjustments,all);
+        const delta=Math.abs(qty-before), currency=p.currency||'NGN';
+        if(delta>0) {
+          const lines=qty>before ? [journalLine('1200',delta,0,currency),journalLine('4900',0,delta,currency)]
+            : [journalLine('5100',delta,0,currency),journalLine('1200',0,delta,currency)];
+          postJournal('ADJ-'+record.id,record.date,'Physical stock count — '+p.name,'stockCount',record.id,activeBranch(),lines);
+        }
+        e.target.reset(); render(); notify('Physical stock count saved and adjustment journal posted.');
+      }
       catch(err) { notify(err.message || 'Could not save stock count.'); }
     });
     $('expenseForm').addEventListener('submit', e => {
@@ -299,6 +313,7 @@
     render();
   }
   document.addEventListener('sl:ready', bind);
+  document.addEventListener('sl:dayPersisted', () => { syncSalesJournals(); renderAccounting(); });
   document.addEventListener('sl:data', render);
   document.addEventListener('sl:account', render);
   document.addEventListener('sl:branch', render);
