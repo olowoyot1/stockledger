@@ -228,7 +228,7 @@
       const existing=bankReconciliations(), cash=inBranch(cashEntries()).filter(x=>/bank|pos/i.test(String(x.paymentMethod||''))), stamp=now();
       let added=0;
       parsed.forEach((r,n)=>{
-        const dateRaw=String(r[idx.date]||'').trim(), date=(()=>{if(/^\\d{4}-\\d{2}-\\d{2}$/.test(dateRaw))return dateRaw;const m=dateRaw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const d=new Date(dateRaw);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);})();
+        const dateRaw=String(r[idx.date]||'').trim(), date=(()=>{const sep=dateRaw.includes('/')?'/':dateRaw.includes('.')?'.':'-';const parts=dateRaw.split(sep);if(parts.length===3&&parts[0].length===4)return parts[0]+'-'+parts[1].padStart(2,'0')+'-'+parts[2].padStart(2,'0');if(parts.length===3&&parts[2].length===4)return parts[2]+'-'+parts[1].padStart(2,'0')+'-'+parts[0].padStart(2,'0');const d=new Date(dateRaw);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);})();
         const amountRaw=String(r[idx.amount]||'').replace(/[₦$£€,\s]/g,'').replace(/^\((.*)\)$/,'-$1');
         const signed=Number(amountRaw); if(!date||!Number.isFinite(signed)||signed===0) return;
         const direction=signed>0?'in':'out', amount=Math.abs(signed), currency=idx.currency>=0&&/^[A-Z]{3}$/i.test(r[idx.currency]||'')?String(r[idx.currency]).toUpperCase():'NGN';
