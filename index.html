@@ -273,7 +273,8 @@
             <label><span>Date</span><input id="expenseDate" type="date" required></label>
             <label><span>Expense category</span><select id="expenseCategory"><option>Rent</option><option>Electricity</option><option>Transport</option><option>Fuel</option><option>Wages</option><option>Repairs</option><option>Packaging</option><option>Marketing</option><option>Bank charges</option><option>Other</option></select></label>
             <label><span>Description</span><input id="expenseName" required maxlength="160"></label>
-            <label><span>Amount (NGN)</span><input id="expenseAmount" type="number" min="0.01" step="any" required></label>
+            <label><span>Currency</span><select id="expenseCurrency"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label>
+            <label><span>Amount</span><input id="expenseAmount" type="number" min="0.01" step="any" required></label>
             <label><span>Payment method</span><select id="expenseMethod"><option>Cash</option><option>Bank transfer</option><option>POS</option><option>Other</option></select></label>
             <label><span>Reference</span><input id="expenseRef" maxlength="100"></label>
             <button class="btn btn-primary" type="submit">Save expense</button>
@@ -285,7 +286,8 @@
             <label><span>Date</span><input id="cashDate" type="date" required></label>
             <label><span>Direction</span><select id="cashDirection"><option value="in">Money in</option><option value="out">Money out</option></select></label>
             <label><span>Description</span><input id="cashName" required maxlength="160"></label>
-            <label><span>Amount (NGN)</span><input id="cashAmount" type="number" min="0.01" step="any" required></label>
+            <label><span>Currency</span><select id="cashCurrency"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option></select></label>
+            <label><span>Amount</span><input id="cashAmount" type="number" min="0.01" step="any" required></label>
             <label><span>Account / method</span><select id="cashMethod"><option>Cash</option><option>Bank</option><option>POS</option><option>Other</option></select></label>
             <label><span>Offset account</span><select id="cashContraAccount"></select></label>
             <button class="btn btn-primary" type="submit">Save cash entry</button>
