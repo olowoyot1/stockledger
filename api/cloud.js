@@ -638,8 +638,10 @@ async function handler(req, res) {
       return send(res, 200, { ok: true, companies: companies.map(c => ({ ...c, staffCount: counts[c.id] || 0,
         paymentCount: paymentStats[c.id]?.count || 0, paidTotalKobo: paymentStats[c.id]?.totalKobo || 0,
         lastPaidAt: paymentStats[c.id]?.lastPaidAt || null })), summary: { companyCount: companies.length,
-        activeCount: companies.filter(c=>c.plan==='active').length, trialCount: companies.filter(c=>c.plan==='trial').length,
-        expiredCount: companies.filter(c=>c.plan==='expired'||(c.paid_until && Date.parse(c.paid_until)<Date.now())).length, paidRevenueKobo: revenue } });
+        activeCount: companies.filter(c=>c.plan==='active' && (!c.paid_until || Date.parse(c.paid_until)>=Date.now())).length,
+        trialCount: companies.filter(c=>c.plan==='trial' && (!c.trial_ends_at || Date.parse(c.trial_ends_at)>=Date.now())).length,
+        expiredCount: companies.filter(c=>c.plan==='expired' || (c.paid_until && Date.parse(c.paid_until)<Date.now()) || (c.plan==='trial' && c.trial_ends_at && Date.parse(c.trial_ends_at)<Date.now())).length,
+        paidRevenueKobo: revenue } });
     }
 
     if (action === 'companyPayments') {
