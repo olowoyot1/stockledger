@@ -184,7 +184,7 @@ const cleanPayment = p => isObj(p) && text(p.id, 80) && text(p.debtorId, 80)
 const cleanLedgerRecord = (r, kind) => {
   if (!isObj(r) || !text(r.id, 80)) return null;
   const out = { id: text(r.id, 80), kind, date: isDate(r.date) ? r.date : '',
-    name: text(r.name, 160), reference: text(r.reference, 100), notes: text(r.notes, 500),
+    name: text(r.name, 160), reference: text(r.reference, 100), receiptNumber: text(r.receiptNumber, 100), notes: text(r.notes, 500),
     amount: amount(r.amount), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
     status: ['draft','posted','void','paid','unpaid'].includes(r.status) ? r.status : 'posted',
     createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) };
@@ -210,7 +210,7 @@ const cleanLedgerRecord = (r, kind) => {
   if (r.dueDate && isDate(r.dueDate)) out.dueDate = r.dueDate;
   if (Array.isArray(r.lines)) out.lines = list(r.lines, l => isObj(l) ? {
     productId: text(l.productId, 64), description: text(l.description, 160),
-    qty: amount(l.qty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), total: amount(l.total)
+    qty: amount(l.qty), baseQty: amount(l.baseQty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), unitPrice: amount(l.unitPrice), total: amount(l.total)
   } : null, 1000);
   return out;
 };
@@ -309,6 +309,7 @@ function cleanState(data) {
     accounts: list(data?.accounts, cleanAccount, 500),
     journalEntries: list(data?.journalEntries, cleanJournalEntry, 100000),
     supplierPayments: list(data?.supplierPayments, x => cleanLedgerRecord(x, 'supplierPayment'), 100000),
+    posSales: list(data?.posSales, x => cleanLedgerRecord(x, 'posSale'), 100000),
     resetAt: stamp(data?.resetAt)
   };
 }
@@ -391,6 +392,7 @@ function mergeState(remoteData, incomingData) {
     accounts: mergeById(remote.accounts, incoming.accounts),
     journalEntries: mergeVersionedById(remote.journalEntries, incoming.journalEntries),
     supplierPayments: mergeVersionedById(remote.supplierPayments, incoming.supplierPayments),
+    posSales: mergeVersionedById(remote.posSales, incoming.posSales),
     resetAt: remote.resetAt || incoming.resetAt
   };
 }
@@ -490,7 +492,7 @@ async function paystackVerifyAndActivate(reference, expectedWorkspaceId) {
 const send = (res, status, body) => res.status(status).json(body);
 const fail = (res, status, code, error, extra = {}) => send(res, status, { error, code, ...extra });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const emptyState = () => ({ products: [], deletedProductIds: [], days: {}, deletedDays: {}, branchDays: { MAIN: {} }, branchDeletedDays: { MAIN: {} }, debtors: [], creditSales: [], payments: [], suppliers: [], purchases: [], expenses: [], cashEntries: [], branches: [], stockTransfers: [], stockAdjustments: [], batches: [], accounts: [], journalEntries: [], supplierPayments: [], resetAt: '' });
+const emptyState = () => ({ products: [], deletedProductIds: [], days: {}, deletedDays: {}, branchDays: { MAIN: {} }, branchDeletedDays: { MAIN: {} }, debtors: [], creditSales: [], payments: [], suppliers: [], purchases: [], expenses: [], cashEntries: [], branches: [], stockTransfers: [], stockAdjustments: [], batches: [], accounts: [], journalEntries: [], supplierPayments: [], posSales: [], resetAt: '' });
 
 async function usernameTaken(u) {
   return (await sb(WS + '?username=eq.' + enc(u) + '&select=id')).length > 0 || (await sb(MEM + '?username=eq.' + enc(u) + '&select=id')).length > 0;
@@ -783,7 +785,7 @@ async function handler(req, res) {
         return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
       }
       if (role === 'staff') {
-        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'cashEntries', 'branches', 'stockTransfers', 'stockAdjustments', 'batches', 'accounts', 'journalEntries', 'supplierPayments'];
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'cashEntries', 'branches', 'stockTransfers', 'stockAdjustments', 'batches', 'accounts', 'journalEntries', 'supplierPayments', 'posSales'];
         const current = remote || emptyState();
         const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
         if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');
