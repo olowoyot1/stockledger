@@ -180,6 +180,33 @@ const cleanPayment = p => isObj(p) && text(p.id, 80) && text(p.debtorId, 80)
   ? { id: text(p.id, 80), date: isDate(p.date) ? p.date : '', debtorId: text(p.debtorId, 80), amount: amount(p.amount), method: text(p.method, 30), reference: text(p.reference, 120), notes: text(p.notes, 500), createdAt: stamp(p.createdAt), updatedAt: stamp(p.updatedAt) }
   : null;
 
+const cleanLedgerRecord = (r, kind) => {
+  if (!isObj(r) || !text(r.id, 80)) return null;
+  const out = { id: text(r.id, 80), kind, date: isDate(r.date) ? r.date : '',
+    name: text(r.name, 160), reference: text(r.reference, 100), notes: text(r.notes, 500),
+    amount: amount(r.amount), currency: /^[A-Z]{3}$/.test(String(r.currency || '')) ? String(r.currency) : 'NGN',
+    status: ['draft','posted','void','paid','unpaid'].includes(r.status) ? r.status : 'posted',
+    createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) };
+  if (r.supplierId) out.supplierId = text(r.supplierId, 80);
+  if (r.branchId) out.branchId = text(r.branchId, 80);
+  if (r.phone) out.phone = text(r.phone, 40);
+  if (r.address) out.address = text(r.address, 200);
+  if (r.direction) out.direction = r.direction === 'in' ? 'in' : 'out';
+  if (r.productId) out.productId = text(r.productId, 64);
+  if (r.qty !== undefined) out.qty = amount(r.qty);
+  if (r.unit) out.unit = text(r.unit, 40);
+  if (r.baseQty !== undefined) out.baseQty = amount(r.baseQty);
+  if (r.unitCost !== undefined) out.unitCost = amount(r.unitCost);
+  if (r.paymentMethod) out.paymentMethod = text(r.paymentMethod, 40);
+  if (r.sourceId) out.sourceId = text(r.sourceId, 80);
+  if (r.category) out.category = text(r.category, 80);
+  if (r.dueDate && isDate(r.dueDate)) out.dueDate = r.dueDate;
+  if (Array.isArray(r.lines)) out.lines = list(r.lines, l => isObj(l) ? {
+    productId: text(l.productId, 64), description: text(l.description, 160),
+    qty: amount(l.qty), unit: text(l.unit, 40), unitCost: amount(l.unitCost), total: amount(l.total)
+  } : null, 1000);
+  return out;
+};
 function cleanState(data) {
   const days = {};
   if (isObj(data?.days)) {
@@ -203,6 +230,11 @@ function cleanState(data) {
     debtors: list(data?.debtors, cleanDebtor, 5000),
     creditSales: list(data?.creditSales, cleanCreditSale, 100000),
     payments: list(data?.payments, cleanPayment, 100000),
+    suppliers: list(data?.suppliers, x => cleanLedgerRecord(x, 'supplier'), 20000),
+    purchases: list(data?.purchases, x => cleanLedgerRecord(x, 'purchase'), 100000),
+    expenses: list(data?.expenses, x => cleanLedgerRecord(x, 'expense'), 100000),
+    cashEntries: list(data?.cashEntries, x => cleanLedgerRecord(x, 'cash'), 100000),
+    branches: list(data?.branches, x => cleanLedgerRecord(x, 'branch'), 500),
     resetAt: stamp(data?.resetAt)
   };
 }
@@ -259,6 +291,11 @@ function mergeState(remoteData, incomingData) {
     debtors: mergeVersionedById(remote.debtors, incoming.debtors),
     creditSales: mergeVersionedById(remote.creditSales, incoming.creditSales),
     payments: mergeVersionedById(remote.payments, incoming.payments),
+    suppliers: mergeVersionedById(remote.suppliers, incoming.suppliers),
+    purchases: mergeVersionedById(remote.purchases, incoming.purchases),
+    expenses: mergeVersionedById(remote.expenses, incoming.expenses),
+    cashEntries: mergeVersionedById(remote.cashEntries, incoming.cashEntries),
+    branches: mergeVersionedById(remote.branches, incoming.branches),
     resetAt: remote.resetAt || incoming.resetAt
   };
 }
@@ -340,7 +377,7 @@ const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.r
 const send = (res, status, body) => res.status(status).json(body);
 const fail = (res, status, code, error, extra = {}) => send(res, status, { error, code, ...extra });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const emptyState = () => ({ products: [], deletedProductIds: [], days: {}, deletedDays: {}, debtors: [], creditSales: [], payments: [], resetAt: '' });
+const emptyState = () => ({ products: [], deletedProductIds: [], days: {}, deletedDays: {}, debtors: [], creditSales: [], payments: [], suppliers: [], purchases: [], expenses: [], cashEntries: [], branches: [], resetAt: '' });
 
 async function usernameTaken(u) {
   return (await sb(WS + '?username=eq.' + enc(u) + '&select=id')).length > 0 || (await sb(MEM + '?username=eq.' + enc(u) + '&select=id')).length > 0;
@@ -575,7 +612,7 @@ async function handler(req, res) {
         return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
       }
       if (role === 'staff') {
-        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments'];
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'cashEntries', 'branches'];
         const current = remote || emptyState();
         const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
         if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');

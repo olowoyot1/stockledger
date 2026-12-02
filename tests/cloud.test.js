@@ -84,6 +84,21 @@ test('cleanState drops malformed data and hostile keys', () => {
   assert.equal(s.payments[0].amount, 0);
 });
 
+test('cleanState sanitises purchasing, supplier, expense and cashbook ledgers', () => {
+  const s = I.cleanState({
+    suppliers: [{ id: 'SUP-1', name: 'Main Supplier', phone: '+2348000000000', address: 'Lagos', createdAt: '2026-11-01T00:00:00Z' }],
+    purchases: [{ id: 'PUR-1', date: '2026-11-30', supplierId: 'SUP-1', productId: 'P-1', name: 'Rice', qty: '2', unit: 'Bag', baseQty: '100', unitCost: '40000', amount: '80000', status: 'unpaid', lines: [{ productId: 'P-1', description: 'Rice', qty: 2, unit: 'Bag', unitCost: 40000, total: 80000 }] }],
+    expenses: [{ id: 'EXP-1', date: '2026-11-30', category: 'Fuel', name: 'Generator fuel', amount: '5000', status: 'paid' }],
+    cashEntries: [{ id: 'CASH-1', date: '2026-11-30', name: 'Expense', amount: '5000', direction: 'out', paymentMethod: 'Cash' }]
+  });
+  assert.equal(s.suppliers[0].name, 'Main Supplier');
+  assert.equal(s.suppliers[0].phone, '+2348000000000');
+  assert.equal(s.purchases[0].amount, 80000);
+  assert.equal(s.purchases[0].lines[0].total, 80000);
+  assert.equal(s.expenses[0].category, 'Fuel');
+  assert.equal(s.cashEntries[0].direction, 'out');
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
@@ -278,6 +293,8 @@ test('staff: owner adds, staff signs in, staff is restricted, owner removes', as
   const blocked = await call({ action: 'push', products: [{ id: 'S', name: 'S' }] }, staff.body.token);
   assert.equal(blocked.status, 403);
   assert.equal(blocked.body.code, 'FORBIDDEN');
+  const financeBlocked = await call({ action: 'push', expenses: [{ id: 'E1', name: 'Rent', amount: 100 }] }, staff.body.token);
+  assert.equal(financeBlocked.status, 403);
   // Staff can still submit daily operational records without changing master data.
   const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) } }, staff.body.token);
   assert.equal(daily.status, 200);
