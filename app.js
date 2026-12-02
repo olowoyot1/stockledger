@@ -1007,6 +1007,24 @@
     setTimeout(cloudPull, 250);
   }
 
+  function updateProductCost(productId, costPrice) {
+    if (!guard()) return false;
+    const p=products.find(x=>String(x.id)===String(productId));
+    if(!p) throw new Error('Product not found.');
+    p.costPrice=num(costPrice);
+    const row=rows.find(x=>String(x.id)===String(productId));
+    if(row) row.costPrice=p.costPrice;
+    const date=curDate(), saved=days[date];
+    if(saved && Array.isArray(saved.rows)) {
+      const savedRow=saved.rows.find(x=>String(x.id)===String(productId));
+      if(savedRow) savedRow.costPrice=p.costPrice;
+      days[date]={...saved,updatedAt:new Date().toISOString()};
+      dirty.d=true; schedule();
+    }
+    dirty.p=true; write(KEYS.products,products); renderAll();
+    return true;
+  }
+
   function receiveStock(productId, baseQty) {
     if (!guard()) return false;
     const p = products.find(x => String(x.id) === String(productId)), qty = num(baseQty);
@@ -1130,7 +1148,7 @@
   }
 
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, updateProductCost, transferStock, setBranchStock, getBranchDays: branchId => String(branchId) === activeBranchId ? days : (branchDays[String(branchId)] || {}), activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);
