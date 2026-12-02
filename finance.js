@@ -25,7 +25,7 @@
   const supplierPayments = () => records(keys().supplierPayments);
   const products = () => records(keys().products);
   const DEFAULT_ACCOUNTS = [
-    ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],
+    ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],['1150','Sales Clearing','asset','debit'],
     ['1200','Inventory','asset','debit'],['2000','Accounts Payable','liability','credit'],['3000',"Owner's Equity",'equity','credit'],
     ['4000','Sales Revenue','income','credit'],['4900','Inventory Gain','income','credit'],['5000','Cost of Goods Sold','expense','debit'],
     ['5100','Stock Loss','expense','debit'],['6000','Rent Expense','expense','debit'],['6010','Electricity Expense','expense','debit'],
@@ -150,7 +150,7 @@
       Object.entries(grouped).forEach(([currency,totals]) => {
         if(!(totals.sales>0 || totals.cogs>0)) return;
         const lines=[];
-        if(totals.sales>0) lines.push(journalLine('1000',totals.sales,0,currency),journalLine('4000',0,totals.sales,currency));
+        if(totals.sales>0) lines.push(journalLine('1150',totals.sales,0,currency),journalLine('4000',0,totals.sales,currency));
         if(totals.cogs>0) lines.push(journalLine('5000',totals.cogs,0,currency),journalLine('1200',0,totals.cogs,currency));
         postJournal('SALE-'+branchId+'-'+date+'-'+currency,date,'Daily sales and cost of goods sold','dailySales',date,branchId,lines);
       });
