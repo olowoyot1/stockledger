@@ -99,6 +99,20 @@ test('cleanState sanitises purchasing, supplier, expense and cashbook ledgers', 
   assert.equal(s.cashEntries[0].direction, 'out');
 });
 
+test('branch-specific stock histories stay isolated and merge across devices', () => {
+  const older = '2026-12-01T10:00:00.000Z', newer = '2026-12-01T11:00:00.000Z';
+  const dayA = { date: '2026-12-01', updatedAt: older, rows: [{ id: 'P1', name: 'Main stock', opening: 10, closing: 8 }] };
+  const dayB = { date: '2026-12-01', updatedAt: newer, rows: [{ id: 'P1', name: 'Ikeja stock', opening: 20, closing: 17 }] };
+  const remote = I.cleanState({ days: { '2026-12-01': dayA }, branchDays: { MAIN: { '2026-12-01': dayA }, IKEJA: { '2026-12-01': dayB } } });
+  assert.equal(remote.branchDays.MAIN['2026-12-01'].rows[0].opening, 10);
+  assert.equal(remote.branchDays.IKEJA['2026-12-01'].rows[0].opening, 20);
+  const merged = I.mergeState(remote, { branchDays: { IKEJA: { '2026-12-02': { date: '2026-12-02', updatedAt: newer, rows: [] } }, ABUJA: {} } });
+  assert.ok(merged.branchDays.MAIN['2026-12-01']);
+  assert.ok(merged.branchDays.IKEJA['2026-12-01']);
+  assert.ok(merged.branchDays.IKEJA['2026-12-02']);
+  assert.ok(merged.branchDays.ABUJA);
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
