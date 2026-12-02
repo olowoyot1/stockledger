@@ -61,7 +61,8 @@
     if(!(t.total>0)||t.discount>=t.subtotal) return SL().toast('Discount must be less than the sale subtotal.');
     const saleId=SL().uid('POS'), receiptNumber='SL-'+Date.now().toString(36).toUpperCase();
     const paymentMethod=$('posPaymentMethod').value, stamp=new Date().toISOString();
-    let discountRemaining=t.discount, applied=[];
+    let discountRemaining=t.discount, applied=[], saleRecord=null;
+    const originalSales=posSales(), originalCash=SL().read(SL().KEYS.cash,[])||[];
     try{
       cart.forEach((line,index)=>{
         const lineDiscount=index===cart.length-1?discountRemaining:Math.min(discountRemaining,t.subtotal? t.discount*(line.total/t.subtotal):0);
@@ -74,15 +75,16 @@
         amount:t.total,subtotal:t.subtotal,discount:t.discount,currency,paymentMethod,status:'paid',lines:applied.map(x=>({
           productId:x.productId,description:x.name,qty:x.qty,baseQty:x.baseQty,unit:x.unit,unitPrice:x.unitPrice,total:x.total
         })),createdAt:stamp,updatedAt:stamp};
-      const all=posSales();all.push(sale);
-      const cash=SL().read(SL().KEYS.cash,[])||[];
-      cash.push({id:SL().uid('CASH'),kind:'cash',date:sale.date,branchId:sale.branchId,name:'POS sale '+receiptNumber,amount:sale.amount,
-        currency,paymentMethod,direction:'in',reference:receiptNumber,sourceId:sale.id,status:'paid',createdAt:stamp,updatedAt:stamp});
+      saleRecord=sale;
+      const all=[...originalSales,sale];
+      const cash=[...originalCash,{id:SL().uid('CASH'),kind:'cash',date:sale.date,branchId:sale.branchId,name:'POS sale '+receiptNumber,amount:sale.amount,
+        currency,paymentMethod,direction:'in',reference:receiptNumber,sourceId:sale.id,status:'paid',createdAt:stamp,updatedAt:stamp}];
       if(!SL().write(SL().KEYS.posSales,all)||!SL().write(SL().KEYS.cash,cash)) throw new Error('Could not save the POS receipt. Please check device storage.');
       lastReceipt=sale; cart=[]; $('posDiscount').value='0'; renderCart();renderRecent();showReceipt(sale);
       document.dispatchEvent(new CustomEvent('sl:posPersisted')); SL().toast('Sale completed. Receipt '+receiptNumber);
     }catch(err){
       applied.forEach(x=>{try{SL().reverseCashSale(x.productId,saleId+'-'+x.id,x.baseQty,x.total);}catch(_){ }});
+      if(saleRecord){SL().write(SL().KEYS.posSales,originalSales);SL().write(SL().KEYS.cash,originalCash);}
       SL().toast(err.message||'POS sale failed. No receipt was issued.');
     }
   }
@@ -90,7 +92,8 @@
   function bind(){
     renderProducts();renderCart();renderRecent();
     const restricted=!owner();
-    ['posItemForm','posCheckoutBtn','posDiscount'].forEach(id=>{const el=$(id);if(el)el.disabled=restricted;});
+    $('posItemForm').querySelectorAll('input,select,button').forEach(el=>{el.disabled=restricted;});
+    $('posCheckoutBtn').disabled=restricted||!cart.length; $('posDiscount').disabled=restricted;
     $('posItemForm').addEventListener('submit',addItem);
     $('posProduct').addEventListener('change',updateUnit);
     $('posUnit').addEventListener('change',()=>{const p=products().find(x=>String(x.id)===$('posProduct').value),u=unitsOf(p||{}).find(x=>x.name===$('posUnit').value);if(p&&u)$('posUnitPrice').value=(Number(p.price||0)*Number(u.factor||1)).toFixed(2);});
