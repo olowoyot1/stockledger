@@ -113,6 +113,20 @@ test('branch-specific stock histories stay isolated and merge across devices', (
   assert.ok(merged.branchDays.ABUJA);
 });
 
+test('cleanState retains branch stock transfers, stock counts and expiry batches', () => {
+  const s = I.cleanState({
+    stockTransfers: [{ id: 'TR-1', date: '2026-12-01', productId: 'P1', name: 'Rice', fromBranchId: 'MAIN', toBranchId: 'IKEJA', qty: 2, unit: 'Bag', baseQty: 100, reason: 'Replenishment' }],
+    stockAdjustments: [{ id: 'AD-1', date: '2026-12-01', branchId: 'MAIN', productId: 'P1', name: 'Rice', qty: 80, unit: 'kg', baseQty: 80, reason: 'Physical count' }],
+    batches: [{ id: 'BAT-1', date: '2026-12-01', branchId: 'MAIN', productId: 'P1', name: 'Rice', batchNumber: 'LOT-7', expiryDate: '2027-06-01', qty: 10, unit: 'Bag', baseQty: 500 }]
+  });
+  assert.equal(s.stockTransfers[0].fromBranchId, 'MAIN');
+  assert.equal(s.stockTransfers[0].toBranchId, 'IKEJA');
+  assert.equal(s.stockTransfers[0].baseQty, 100);
+  assert.equal(s.stockAdjustments[0].reason, 'Physical count');
+  assert.equal(s.batches[0].batchNumber, 'LOT-7');
+  assert.equal(s.batches[0].expiryDate, '2027-06-01');
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
