@@ -540,7 +540,9 @@ async function handler(req, res) {
         if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');
       }
       const state = remote ? mergeState(row.data, incoming) : incoming;
-      const now = new Date().toISOString();
+      // Revision timestamps must be strictly increasing even when two writes
+      // occur within the same millisecond.
+      const now = new Date(Math.max(Date.now(), (Date.parse(row?.updated_at || '') || 0) + 1)).toISOString();
       if (row) {
         const saved = await sb(stateUrl + '&updated_at=eq.' + enc(row.updated_at), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data: state, updated_at: now }) });
         if (Array.isArray(saved) && saved.length) return send(res, 200, { ok: true, updatedAt: saved[0].updated_at || now });
