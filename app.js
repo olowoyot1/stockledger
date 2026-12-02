@@ -192,6 +192,19 @@
     (Array.isArray(preferred) ? preferred : []).forEach(x => { if (x && x.id != null) byId.set(String(x.id), x); });
     return [...byId.values()];
   };
+  const mergeCreditRecords = (local, remote) => {
+    const byId = new Map();
+    (Array.isArray(remote) ? remote : []).forEach(x => { if (x && x.id != null) byId.set(String(x.id), x); });
+    (Array.isArray(local) ? local : []).forEach(x => {
+      if (!x || x.id == null) return;
+      const key = String(x.id), prior = byId.get(key);
+      const localTime = Date.parse(x.updatedAt || x.createdAt || '') || 0;
+      const remoteTime = Date.parse(prior?.updatedAt || prior?.createdAt || '') || 0;
+      // Legacy records without timestamps retain local-first behaviour for compatibility.
+      if (!prior || !localTime || !remoteTime || localTime >= remoteTime) byId.set(key, x);
+    });
+    return [...byId.values()];
+  };
   function mergeDays(local, remote) {
     const merged = { ...remote };
     Object.entries(local || {}).forEach(([date, ld]) => {
@@ -228,7 +241,7 @@
         ensureSkus();
         Object.entries(remote.deletedDays || {}).forEach(([d, at]) => { if (!deletedDays[d] || at > deletedDays[d]) deletedDays[d] = at; });
         days = applyTombstones(mergeDays(days, remote.days || {}), deletedDays);
-        const debtors = mergeRecords(localDebtors, remote.debtors), creditSales = mergeRecords(localSales, remote.creditSales), payments = mergeRecords(localPayments, remote.payments);
+        const debtors = mergeCreditRecords(localDebtors, remote.debtors), creditSales = mergeCreditRecords(localSales, remote.creditSales), payments = mergeCreditRecords(localPayments, remote.payments);
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || []) || !same(days, remote.days || {}) || !same(deletedDays, remote.deletedDays || {})
           || !same(debtors, remote.debtors || []) || !same(creditSales, remote.creditSales || []) || !same(payments, remote.payments || []);
