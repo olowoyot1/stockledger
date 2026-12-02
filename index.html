@@ -324,7 +324,9 @@
           <form id="supplierPaymentForm" class="stack-form">
             <label><span>Supplier</span><select id="supplierPayee" required></select></label>
             <label><span>Payment date</span><input id="supplierPaymentDate" type="date" required></label>
-            <label><span>Amount (NGN)</span><input id="supplierPaymentAmount" type="number" min="0.01" step="any" required></label>
+            <label><span>Payment currency</span><select id="supplierPaymentCurrency" required><option value="">Choose supplier first</option></select></label>
+            <p id="supplierPaymentBalance" class="muted" aria-live="polite">Choose a supplier to see outstanding balances.</p>
+            <label><span>Payment amount</span><input id="supplierPaymentAmount" type="number" min="0.01" step="any" required></label>
             <label><span>Payment method</span><select id="supplierPaymentMethod"><option>Cash</option><option>Bank transfer</option><option>POS</option></select></label>
             <label><span>Reference</span><input id="supplierPaymentRef" maxlength="100"></label>
             <button class="btn btn-primary" type="submit">Record supplier payment</button>
