@@ -780,7 +780,7 @@
       products, days, deletedProductIds, deletedDays,
       debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
       suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
-      cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, [])
+      cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []), branchDays, branchDeletedDays
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -797,7 +797,9 @@
           !Array.isArray(data.products) || !data.days || typeof data.days !== 'object' || Array.isArray(data.days) ||
           !Array.isArray(data.debtors) || !Array.isArray(data.creditSales) || !Array.isArray(data.payments) ||
           !Array.isArray(data.suppliers || []) || !Array.isArray(data.purchases || []) || !Array.isArray(data.expenses || []) ||
-          !Array.isArray(data.cashEntries || []) || !Array.isArray(data.branches || [])) {
+          !Array.isArray(data.cashEntries || []) || !Array.isArray(data.branches || []) ||
+          (data.branchDays !== undefined && (!data.branchDays || typeof data.branchDays !== 'object' || Array.isArray(data.branchDays))) ||
+          (data.branchDeletedDays !== undefined && (!data.branchDeletedDays || typeof data.branchDeletedDays !== 'object' || Array.isArray(data.branchDeletedDays)))) {
         throw new Error('This is not a supported StockLedger backup.');
       }
       const currentEpoch = read(KEYS.epoch, '');
@@ -819,6 +821,14 @@
       localStorage.setItem(KEYS.payments, JSON.stringify(mergeCreditRecords(read(KEYS.payments, []), data.payments)));
       [[KEYS.suppliers,'suppliers'],[KEYS.purchases,'purchases'],[KEYS.expenses,'expenses'],[KEYS.cash,'cashEntries'],[KEYS.branches,'branches']].forEach(([key,field]) =>
         localStorage.setItem(key, JSON.stringify(mergeCreditRecords(read(key, []), data[field] || []))));
+      if (data.branchDays) branchDays = { ...branchDays, ...data.branchDays };
+      if (data.branchDeletedDays) branchDeletedDays = { ...branchDeletedDays, ...data.branchDeletedDays };
+      branchDays[activeBranchId] = mergeDays(branchDays[activeBranchId] || {}, data.branchDays?.[activeBranchId] || days);
+      days = branchDays[activeBranchId]; deletedDays = branchDeletedDays[activeBranchId] || deletedDays;
+      localStorage.setItem(KEYS.branchDays, JSON.stringify(branchDays));
+      localStorage.setItem(KEYS.branchDeletedDays, JSON.stringify(branchDeletedDays));
+      localStorage.setItem(KEYS.days, JSON.stringify(days));
+      localStorage.setItem(KEYS.deletedDays, JSON.stringify(deletedDays));
       queueSync(); renderAll(); document.dispatchEvent(new CustomEvent('sl:data'));
       toast('Backup merged. Keep this device online until cloud sync completes.');
     } catch (e) { toast(e.message || 'Could not restore this backup.'); }
