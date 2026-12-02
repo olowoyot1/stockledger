@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const SL = () => window.StockLedger;
   const esc = x => SL().esc(x);
-  const money = x => SL().money(x, 'NGN');
+  const money = (x, currency='NGN') => SL().money(x, currency);
   const now = () => new Date().toISOString();
   const id = prefix => SL().uid(prefix);
   const read = (key, fallback = []) => SL().read(key, fallback);
@@ -170,13 +170,13 @@
       if(a.type==='income') sums[cur].income += Number(line.credit||0)-Number(line.debit||0);
       if(a.type==='expense') { const value=Number(line.debit||0)-Number(line.credit||0); sums[cur].expenses+=value; if(a.code==='5000') sums[cur].cogs+=value; }
     }));
-    $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
+    $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
     const trial={};
     entries.forEach(j=>j.lines.forEach(line=>{
       const key=line.accountId+'|'+(line.currency||'NGN'); trial[key] ||= {accountId:line.accountId,code:line.accountCode,name:line.accountName,currency:line.currency||'NGN',debit:0,credit:0};
       trial[key].debit+=Number(line.debit||0); trial[key].credit+=Number(line.credit||0);
     }));
-    $('trialBalance').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Currency</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+Object.values(trial).map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.currency)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td></tr>').join('')+'</tbody></table></div>';
+    $('trialBalance').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Currency</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+Object.values(trial).map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.currency)+'</td><td>'+money(x.debit,x.currency)+'</td><td>'+money(x.credit,x.currency)+'</td></tr>').join('')+'</tbody></table></div>';
     $('journalTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Source</th><th>Lines</th><th>Debit</th></tr></thead><tbody>'+byNewest(entries).slice(0,100).map(j=>'<tr><td>'+esc(j.date)+'</td><td>'+esc(j.description)+'</td><td>'+esc(j.source||'manual')+'</td><td>'+j.lines.length+'</td><td>'+money(j.lines.reduce((n,l)=>n+Number(l.debit||0),0))+'</td></tr>').join('')+'</tbody></table></div>';
   }
   function renderSummary() {
