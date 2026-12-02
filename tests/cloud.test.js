@@ -146,6 +146,18 @@ test('double-entry journals require balanced debit and credit lines', () => {
   assert.equal(s.journalEntries[0].id, 'J-OK');
 });
 
+test('credit sales and customer payments retain branch and currency attribution', () => {
+  const s=I.cleanState({
+    debtors:[{id:'D1',name:'Customer',openingBalance:100,branchId:'IKEJA'}],
+    creditSales:[{id:'S1',date:'2026-12-01',debtorId:'D1',branchId:'IKEJA',currency:'USD',total:50,paid:10,items:[{productId:'P1',name:'Rice',qty:2,unitPrice:25,total:50}]}],
+    payments:[{id:'PAY1',date:'2026-12-01',debtorId:'D1',branchId:'IKEJA',currency:'USD',amount:10,method:'Bank transfer'}]
+  });
+  assert.equal(s.debtors[0].branchId,'IKEJA');
+  assert.equal(s.creditSales[0].branchId,'IKEJA');
+  assert.equal(s.creditSales[0].currency,'USD');
+  assert.equal(s.payments[0].currency,'USD');
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
