@@ -518,11 +518,20 @@ async function handler(req, res) {
     if (!canWrite) return fail(res, 402, 'SUBSCRIPTION_ENDED', 'Your trial or subscription has ended. Renew to keep saving changes.', { account: access(ws, Date.now(), { role }) });
 
     const incoming = cleanState(body);
-    // Optimistic concurrency: only overwrite the row we merged against; otherwise re-read and re-merge.
+    // Staff accounts may record daily activity, but must not mutate shared master/credit
+    // records through a forged full-state push. Enforce this on the server, not the UI.
+    // The comparison is performed against the latest remote snapshot inside the
+    // optimistic-concurrency loop so retries cannot bypass the guard.
     for (let attempt = 0; attempt < 4; attempt++) {
       const row = (await sb(stateUrl + '&select=id,data,updated_at'))[0];
       const remote = row ? cleanState(row.data) : null;
       if (remote?.resetAt && incoming.resetAt !== remote.resetAt) return fail(res, 409, 'RESET', 'This business data was reset on another device. Reloading.');
+      if (role === 'staff') {
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments'];
+        const current = remote || emptyState();
+        const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
+        if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');
+      }
       const state = remote ? mergeState(row.data, incoming) : incoming;
       const now = new Date().toISOString();
       if (row) {
