@@ -789,10 +789,22 @@ async function handler(req, res) {
         return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
       }
       if (role === 'staff') {
-        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'cashEntries', 'branches', 'stockTransfers', 'stockAdjustments', 'batches', 'accounts', 'journalEntries', 'supplierPayments', 'posSales', 'bankReconciliations'];
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments', 'suppliers', 'purchases', 'expenses', 'branches', 'stockTransfers', 'stockAdjustments', 'batches', 'accounts', 'journalEntries', 'supplierPayments', 'bankReconciliations'];
         const current = remote || emptyState();
         const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
-        if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');
+        const appendOnly = (oldRows, nextRows) => {
+          const next = new Map((nextRows || []).map(x => [String(x.id), x]));
+          return next.size === (nextRows || []).length && (oldRows || []).every(x => JSON.stringify(next.get(String(x.id))) === JSON.stringify(x));
+        };
+        const oldPos=current.posSales||[], nextPos=incoming.posSales||[], oldCash=current.cashEntries||[], nextCash=incoming.cashEntries||[];
+        const newPos=nextPos.filter(x=>!oldPos.some(o=>String(o.id)===String(x.id)));
+        const newCash=nextCash.filter(x=>!oldCash.some(o=>String(o.id)===String(x.id)));
+        const validPosAppend=appendOnly(oldPos,nextPos)&&appendOnly(oldCash,nextCash)&&newCash.length===newPos.length&&
+          newPos.every(s=>s.status==='paid'&&Number(s.amount)>0&&s.branchId&&s.date&&
+            newCash.filter(x=>x.sourceId===s.id&&x.direction==='in'&&Math.abs(Number(x.amount)-Number(s.amount))<0.01&&
+              x.branchId===s.branchId&&x.date===s.date&&(x.currency||'NGN')===(s.currency||'NGN')&&
+              x.paymentMethod===s.paymentMethod&&x.reference===s.receiptNumber).length===1);
+        if (changed || !validPosAppend) return fail(res, 403, 'FORBIDDEN', 'Staff can only add new POS sales with matching receipts; other finance and master-data changes require the owner.');
       }
       const state = remote ? mergeState(row.data, incoming) : incoming;
       // Revision timestamps must be strictly increasing even when two writes
