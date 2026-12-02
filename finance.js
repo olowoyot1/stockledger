@@ -192,13 +192,13 @@
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
-    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
+    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
     ensureAccounts(); syncSalesJournals(); renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
     if (!$('finance') || $('finance').dataset.bound) return;
     $('finance').dataset.bound = '1';
-    ['purchaseDate','expenseDate','cashDate'].forEach(id => { $(id).value = SL().today(); });
+    ['purchaseDate','expenseDate','cashDate','supplierPaymentDate'].forEach(id => { $(id).value = SL().today(); });
     if (!branchRecords().length) {
       write(keys().branches, [{ id: 'MAIN', name: 'Main Branch', createdAt: now(), updatedAt: now() }]);
     }
@@ -221,6 +221,19 @@
       const all=suppliers(); all.push({id:id('SUP'),name,phone:$('supplierPhone').value.trim(),address:$('supplierAddress').value.trim(),createdAt:now(),updatedAt:now()});
       write(keys().suppliers,all); e.target.reset(); render(); notify('Supplier saved.');
     });
+    $('supplierPaymentForm').addEventListener('submit', e => {
+      e.preventDefault(); if(!guard()) return;
+      const supplier=suppliers().find(s=>s.id===$('supplierPayee').value), amount=Number($('supplierPaymentAmount').value);
+      if(!supplier || !(amount>0)) return notify('Choose a supplier and enter a payment amount.');
+      const due=Math.max(0,inBranch(purchases()).filter(p=>p.supplierId===supplier.id && p.status==='unpaid').reduce((n,p)=>n+Number(p.amount||0),0)-inBranch(supplierPayments()).filter(p=>p.supplierId===supplier.id).reduce((n,p)=>n+Number(p.amount||0),0));
+      if(amount>due+0.01) return notify('Payment exceeds this supplier’s outstanding balance of '+money(due)+'.');
+      const stamp=now(), method=$('supplierPaymentMethod').value, record={id:id('SPAY'),kind:'supplierPayment',date:dateVal('supplierPaymentDate'),branchId:activeBranch(),supplierId:supplier.id,name:supplier.name,amount,currency:'NGN',paymentMethod:method,reference:$('supplierPaymentRef').value.trim(),status:'paid',createdAt:stamp,updatedAt:stamp};
+      const all=supplierPayments(); all.push(record); write(keys().supplierPayments,all);
+      const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,branchId:activeBranch(),name:'Supplier payment — '+supplier.name,amount,direction:'out',paymentMethod:method,reference:record.reference,sourceId:record.id,createdAt:stamp,updatedAt:stamp}); write(keys().cash,cash);
+      const currency='NGN', lines=[journalLine('2000',amount,0,currency),journalLine(cashCode(method),0,amount,currency)];
+      postJournal('SPAY-'+record.id,record.date,'Supplier payment — '+supplier.name,'supplierPayment',record.id,activeBranch(),lines);
+      e.target.reset(); $('supplierPaymentDate').value=SL().today(); render(); notify('Supplier payment recorded and payable reduced.');
+    });
     $('purchaseProduct').addEventListener('change', updateUnits);
     $('transferProduct').addEventListener('change', updateTransferUnits);
     $('countProduct').addEventListener('change', updateCountUnit);
@@ -239,6 +252,8 @@
         SL().receiveStock(p.id,baseQty);
         const all=purchases(); all.push(record); write(keys().purchases,all);
         if (batchNumber || expiryDate) { const batchList=batches(); batchList.push({id:id('BAT'),kind:'batch',branchId:activeBranch(),productId:p.id,name:p.name,batchNumber,expiryDate,qty,unit,baseQty,purchaseId:record.id,date:record.date,createdAt:stamp,updatedAt:stamp}); write(keys().batches,batchList); }
+        const payCode=status==='paid'?cashCode(record.paymentMethod):'2000';
+        postJournal('PUR-'+record.id,record.date,'Stock purchase — '+p.name,'purchase',record.id,activeBranch(),[journalLine('1200',total,0,record.currency),journalLine(payCode,0,total,record.currency)]);
         if(status==='paid') { const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Stock purchase — '+p.name,branchId:activeBranch(),amount:total,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash); }
         const prod=products(); const target=prod.find(x=>String(x.id)===String(p.id)); if(target) { target.costPrice=unitCost/factor; write(keys().products,prod); }
         e.target.reset(); $('purchaseDate').value=SL().today(); render(); notify('Purchase saved and stock received into today’s stock report.');
@@ -268,6 +283,7 @@
       const stamp=now(), record={id:id('EXP'),kind:'expense',date:dateVal('expenseDate'),branchId:activeBranch(),category:$('expenseCategory').value,name:$('expenseName').value.trim(),amount,currency:'NGN',status:'paid',paymentMethod:$('expenseMethod').value,reference:$('expenseRef').value.trim(),createdAt:stamp,updatedAt:stamp};
       const all=expenses(); all.push(record); write(keys().expenses,all);
       const cash=cashEntries(); cash.push({id:id('CASH'),kind:'cash',date:record.date,name:'Expense — '+record.name,branchId:activeBranch(),amount,direction:'out',paymentMethod:record.paymentMethod,reference:record.reference,createdAt:stamp,updatedAt:stamp,sourceId:record.id}); write(keys().cash,cash);
+      postJournal('EXP-'+record.id,record.date,'Expense — '+record.name,'expense',record.id,activeBranch(),[journalLine(expenseCode(record.category),amount,0,'NGN'),journalLine(cashCode(record.paymentMethod),0,amount,'NGN')]);
       e.target.reset(); $('expenseDate').value=SL().today(); render(); notify('Expense saved.');
     });
     $('cashForm').addEventListener('submit', e => {
@@ -275,7 +291,10 @@
       const amount=Number($('cashAmount').value); if(!(amount>0)) return;
       const stamp=now(), record={id:id('CASH'),kind:'cash',date:dateVal('cashDate'),branchId:activeBranch(),name:$('cashName').value.trim(),amount,direction:$('cashDirection').value,paymentMethod:$('cashMethod').value,status:'posted',createdAt:stamp,updatedAt:stamp};
       const all=cashEntries(); all.push(record); write(keys().cash,all);
-      e.target.reset(); $('cashDate').value=SL().today(); render(); notify('Cashbook entry saved.');
+      const cash= cashCode(record.paymentMethod), contra=$('cashContraAccount').value || '3000';
+      const lines=record.direction==='in' ? [journalLine(cash,amount,0,'NGN'),journalLine(contra,0,amount,'NGN')] : [journalLine(contra,amount,0,'NGN'),journalLine(cash,0,amount,'NGN')];
+      postJournal('CASH-'+record.id,record.date,record.name,'cashbook',record.id,activeBranch(),lines);
+      e.target.reset(); $('cashDate').value=SL().today(); render(); notify('Cashbook entry saved and journal posted.');
     });
     render();
   }
