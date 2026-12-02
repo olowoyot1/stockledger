@@ -12,7 +12,7 @@ const I = handler._internals;
 const { makeFakeDb } = require('./helpers/fakeSupabase');
 
 let db, realFetch = globalThis.fetch;
-test.beforeEach(() => { db = makeFakeDb(); globalThis.fetch = db.fakeFetch; });
+test.beforeEach(() => { db = makeFakeDb(); globalThis.fetch = db.fakeFetch; I._resetRateLimits(); });
 test.after(() => { globalThis.fetch = realFetch; });
 
 let ipCounter = 0;
@@ -80,6 +80,34 @@ test('cleanState drops malformed data and hostile keys', () => {
   assert.equal(s.products.length, 1);
   assert.equal(s.products[0].price, 500);
   assert.equal(s.payments[0].amount, 0);
+});
+
+test('credit record merge prefers the newest timestamp on either device', () => {
+  const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
+  const remote = {
+    debtors: [{ id: 'D1', name: 'Remote newer', createdAt: old, updatedAt: fresh }],
+    creditSales: [{ id: 'S1', debtorId: 'D1', total: 200, createdAt: fresh }],
+    payments: [{ id: 'P1', debtorId: 'D1', amount: 50, createdAt: fresh }]
+  };
+  const staleLocal = {
+    debtors: [{ id: 'D1', name: 'Local stale', createdAt: old, updatedAt: old }],
+    creditSales: [{ id: 'S1', debtorId: 'D1', total: 100, createdAt: old }],
+    payments: [{ id: 'P1', debtorId: 'D1', amount: 25, createdAt: old }]
+  };
+  let merged = I.mergeState(remote, staleLocal);
+  assert.equal(merged.debtors[0].name, 'Remote newer');
+  assert.equal(merged.creditSales[0].total, 200);
+  assert.equal(merged.payments[0].amount, 50);
+
+  const newerLocal = {
+    debtors: [{ id: 'D1', name: 'Local newest', createdAt: old, updatedAt: '2026-11-30T12:00:00.000Z' }],
+    creditSales: [{ id: 'S1', debtorId: 'D1', total: 300, createdAt: '2026-11-30T12:00:00.000Z' }],
+    payments: [{ id: 'P1', debtorId: 'D1', amount: 75, createdAt: '2026-11-30T12:00:00.000Z' }]
+  };
+  merged = I.mergeState(remote, newerLocal);
+  assert.equal(merged.debtors[0].name, 'Local newest');
+  assert.equal(merged.creditSales[0].total, 300);
+  assert.equal(merged.payments[0].amount, 75);
 });
 
 test('merge retains remote-only records and prefers incoming matching IDs', () => {
@@ -189,6 +217,20 @@ test('push/pull round trip with sanitising and tombstones', async () => {
   assert.equal((await call({ action: 'pull' }, token)).body.data.days['2026-10-01'], undefined);
 });
 
+test('a stale client revision is rejected instead of overwriting newer cloud data', async () => {
+  const { token } = (await signup()).body;
+  const first = await call({ action: 'push', products: [{ id: 'A', name: 'A' }] }, token);
+  const staleRevision = first.body.updatedAt;
+  const second = await call({ action: 'push', products: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], baseUpdatedAt: staleRevision }, token);
+  assert.equal(second.status, 200);
+  const stale = await call({ action: 'push', products: [{ id: 'A', name: 'Old A' }], baseUpdatedAt: staleRevision }, token);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, 'STALE_SYNC');
+  const current = await call({ action: 'pull' }, token);
+  assert.deepEqual(current.body.data.products.map(p => p.id).sort(), ['A', 'B']);
+  assert.equal(current.body.data.products.find(p => p.id === 'A').name, 'A');
+});
+
 test('a concurrent write is detected and re-merged instead of lost', async () => {
   const { token } = (await signup()).body;
   await call({ action: 'push', products: [{ id: 'A', name: 'A' }] }, token);
@@ -230,7 +272,14 @@ test('staff: owner adds, staff signs in, staff is restricted, owner removes', as
   assert.equal(staff.body.workspaceId, owner.workspaceId);
   assert.equal((await call({ action: 'listUsers' }, staff.body.token)).status, 403);
   assert.equal((await call({ action: 'resetData' }, staff.body.token)).status, 403);
-  assert.equal((await call({ action: 'push', products: [{ id: 'S', name: 'S' }] }, staff.body.token)).status, 200);
+  // Staff cannot modify protected shared records through a forged full-state push.
+  const blocked = await call({ action: 'push', products: [{ id: 'S', name: 'S' }] }, staff.body.token);
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.code, 'FORBIDDEN');
+  // Staff can still submit daily operational records without changing master data.
+  const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) } }, staff.body.token);
+  assert.equal(daily.status, 200);
+  assert.ok(db.tables.delite_cravings_state[0].data.days['2026-11-30']);
   assert.equal((await call({ action: 'removeUser', userId: 'not-a-uuid' }, owner.token)).status, 400);
   const id = added.body.users[0].id;
   assert.equal((await call({ action: 'removeUser', userId: id }, owner.token)).body.users.length, 0);

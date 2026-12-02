@@ -133,7 +133,7 @@
   function tombstone(d) { deletedDays[d] = new Date().toISOString(); write(KEYS.deletedDays, deletedDays); }
 
   /* ---------------- cloud sync ---------------- */
-  const cloud = { busy: false, queued: false, pulling: false, promise: null, timer: null, lastPull: 0 };
+  const cloud = { busy: false, queued: false, pulling: false, promise: null, timer: null, lastPull: 0, baseUpdatedAt: null };
 
   async function api(action, extra = {}) {
     let res;
@@ -162,13 +162,21 @@
       do {
         cloud.queued = false; passes++;
         try {
-          await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
-            debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []) });
+          const saved = await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
+            debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
+            baseUpdatedAt: cloud.baseUpdatedAt });
+          cloud.baseUpdatedAt = saved.updatedAt || cloud.baseUpdatedAt;
           status('status.cloudSaved', 'saved');
         } catch (e) {
           ok = false;
           if (e.code === 'SUBSCRIPTION_ENDED') { storeAccount(e.data?.account); }
           else if (e.code === 'RESET') { toast(t('err.RESET')); cloud.busy = false; await cloudPull(); }
+          else if (e.code === 'STALE_SYNC') {
+            status('status.cloudLoaded', 'saved');
+            // Pull after the current push releases its lock; cloudPull merges local
+            // unsynced records with the newer server snapshot and queues a fresh push.
+            setTimeout(() => cloudPull(), 0);
+          }
           else { console.warn('Cloud sync unavailable:', e); status('status.cloudFailed', 'error'); }
           break;
         }
@@ -182,6 +190,19 @@
     const byId = new Map();
     (Array.isArray(other) ? other : []).forEach(x => { if (x && x.id != null) byId.set(String(x.id), x); });
     (Array.isArray(preferred) ? preferred : []).forEach(x => { if (x && x.id != null) byId.set(String(x.id), x); });
+    return [...byId.values()];
+  };
+  const mergeCreditRecords = (local, remote) => {
+    const byId = new Map();
+    (Array.isArray(remote) ? remote : []).forEach(x => { if (x && x.id != null) byId.set(String(x.id), x); });
+    (Array.isArray(local) ? local : []).forEach(x => {
+      if (!x || x.id == null) return;
+      const key = String(x.id), prior = byId.get(key);
+      const localTime = Date.parse(x.updatedAt || x.createdAt || '') || 0;
+      const remoteTime = Date.parse(prior?.updatedAt || prior?.createdAt || '') || 0;
+      // Legacy records without timestamps retain local-first behaviour for compatibility.
+      if (!prior || !localTime || !remoteTime || localTime >= remoteTime) byId.set(key, x);
+    });
     return [...byId.values()];
   };
   function mergeDays(local, remote) {
@@ -208,6 +229,7 @@
     try {
       const out = await api('pull');
       cloud.lastPull = Date.now();
+      cloud.baseUpdatedAt = out.exists ? (out.updatedAt || null) : null;
       storeAccount(out.account);
       if (out.exists && out.data) {
         const remote = out.data;
@@ -219,7 +241,7 @@
         ensureSkus();
         Object.entries(remote.deletedDays || {}).forEach(([d, at]) => { if (!deletedDays[d] || at > deletedDays[d]) deletedDays[d] = at; });
         days = applyTombstones(mergeDays(days, remote.days || {}), deletedDays);
-        const debtors = mergeRecords(localDebtors, remote.debtors), creditSales = mergeRecords(localSales, remote.creditSales), payments = mergeRecords(localPayments, remote.payments);
+        const debtors = mergeCreditRecords(localDebtors, remote.debtors), creditSales = mergeCreditRecords(localSales, remote.creditSales), payments = mergeCreditRecords(localPayments, remote.payments);
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || []) || !same(days, remote.days || {}) || !same(deletedDays, remote.deletedDays || {})
           || !same(debtors, remote.debtors || []) || !same(creditSales, remote.creditSales || []) || !same(payments, remote.payments || []);

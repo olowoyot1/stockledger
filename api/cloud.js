@@ -164,15 +164,15 @@ const cleanDay = (date, d) => {
 };
 const cleanDebtor = d => isObj(d) && text(d.id, 80)
   ? { id: text(d.id, 80), name: text(d.name, 120), phone: text(d.phone, 40), address: text(d.address, 200), creditLimit: amount(d.creditLimit),
-      openingBalance: Number.isFinite(Number(d.openingBalance)) ? Math.max(-1e12, Math.min(1e12, Number(d.openingBalance))) : 0, notes: text(d.notes, 500), createdAt: stamp(d.createdAt) }
+      openingBalance: Number.isFinite(Number(d.openingBalance)) ? Math.max(-1e12, Math.min(1e12, Number(d.openingBalance))) : 0, notes: text(d.notes, 500), createdAt: stamp(d.createdAt), updatedAt: stamp(d.updatedAt) }
   : null;
 const cleanCreditSale = s => isObj(s) && text(s.id, 80) && text(s.debtorId, 80)
   ? { id: text(s.id, 80), date: isDate(s.date) ? s.date : '', debtorId: text(s.debtorId, 80),
       items: list(s.items, i => isObj(i) ? { productId: text(i.productId, 64), name: text(i.name, 120), qty: amount(i.qty), unitPrice: amount(i.unitPrice), total: amount(i.total) } : null, 50),
-      total: amount(s.total), paid: amount(s.paid), dueDate: isDate(s.dueDate) ? s.dueDate : '', notes: text(s.notes, 500), createdAt: stamp(s.createdAt) }
+      total: amount(s.total), paid: amount(s.paid), dueDate: isDate(s.dueDate) ? s.dueDate : '', notes: text(s.notes, 500), createdAt: stamp(s.createdAt), updatedAt: stamp(s.updatedAt) }
   : null;
 const cleanPayment = p => isObj(p) && text(p.id, 80) && text(p.debtorId, 80)
-  ? { id: text(p.id, 80), date: isDate(p.date) ? p.date : '', debtorId: text(p.debtorId, 80), amount: amount(p.amount), method: text(p.method, 30), reference: text(p.reference, 120), notes: text(p.notes, 500), createdAt: stamp(p.createdAt) }
+  ? { id: text(p.id, 80), date: isDate(p.date) ? p.date : '', debtorId: text(p.debtorId, 80), amount: amount(p.amount), method: text(p.method, 30), reference: text(p.reference, 120), notes: text(p.notes, 500), createdAt: stamp(p.createdAt), updatedAt: stamp(p.updatedAt) }
   : null;
 
 function cleanState(data) {
@@ -214,6 +214,18 @@ function mergeById(remote, incoming) {
 }
 
 const dayTime = d => Date.parse(d?.updatedAt || d?.savedAt || '') || 0;
+const recordTime = r => Date.parse(r?.updatedAt || r?.createdAt || '') || 0;
+function mergeVersionedById(remote, incoming) {
+  const records = new Map();
+  for (const item of Array.isArray(remote) ? remote : []) if (item && item.id != null) records.set(String(item.id), item);
+  for (const item of Array.isArray(incoming) ? incoming : []) {
+    if (!item || item.id == null) continue;
+    const key = String(item.id), prior = records.get(key);
+    // Preserve legacy incoming-wins behaviour if either copy has no usable timestamp.
+    if (!prior || !recordTime(prior) || !recordTime(item) || recordTime(item) >= recordTime(prior)) records.set(key, item);
+  }
+  return [...records.values()];
+}
 
 function mergeState(remoteData, incomingData) {
   const remote = cleanState(remoteData);
@@ -239,9 +251,9 @@ function mergeState(remoteData, incomingData) {
     deletedProductIds: [...deleted],
     days,
     deletedDays,
-    debtors: mergeById(remote.debtors, incoming.debtors),
-    creditSales: mergeById(remote.creditSales, incoming.creditSales),
-    payments: mergeById(remote.payments, incoming.payments),
+    debtors: mergeVersionedById(remote.debtors, incoming.debtors),
+    creditSales: mergeVersionedById(remote.creditSales, incoming.creditSales),
+    payments: mergeVersionedById(remote.payments, incoming.payments),
     resetAt: remote.resetAt || incoming.resetAt
   };
 }
@@ -290,8 +302,31 @@ function hit(key, windowMs) {
   return b.n;
 }
 const peek = (key, windowMs) => { const b = buckets.get(key); return b && Date.now() - b.t < windowMs ? b.n : 0; };
-const lockedOut = (username, ip) => peek('u:' + username, LOCK_WINDOW) >= 5 || peek('ip:' + ip, LOCK_WINDOW) >= 40;
-const noteFailure = (username, ip) => { hit('u:' + username, LOCK_WINDOW); hit('ip:' + ip, LOCK_WINDOW); };
+const rateKey = key => crypto.createHash('sha256').update('stockledger-rate-v1:' + String(key)).digest('hex');
+let rateRpcUnavailable = false;
+async function rateCount(key, windowMs, mode = 'peek') {
+  const hashed = rateKey(key);
+  try {
+    const rows = await sb('rpc/dc_rate_limit', { method: 'POST', body: JSON.stringify({
+      p_key: hashed, p_window_seconds: Math.ceil(windowMs / 1000),
+      p_increment: mode === 'increment', p_reset: mode === 'reset'
+    }) });
+    const value = Array.isArray(rows) ? rows[0] : rows;
+    const count = Number(value);
+    if (Number.isFinite(count)) return count;
+    throw new Error('Unexpected rate-limit RPC response');
+  } catch (e) {
+    if (!rateRpcUnavailable) console.warn('[cloud] distributed rate limit unavailable; using per-instance fallback until dc_rate_limit SQL migration is applied:', e?.message || e);
+    rateRpcUnavailable = true;
+    if (mode === 'reset') { buckets.delete(key); return 0; }
+    return mode === 'increment' ? hit(key, windowMs) : peek(key, windowMs);
+  }
+}
+const lockedOut = async (username, ip) => {
+  const [userCount, ipCount] = await Promise.all([rateCount('u:' + username, LOCK_WINDOW), rateCount('ip:' + ip, LOCK_WINDOW)]);
+  return userCount >= 5 || ipCount >= 40;
+};
+const noteFailure = (username, ip) => Promise.all([rateCount('u:' + username, LOCK_WINDOW, 'increment'), rateCount('ip:' + ip, LOCK_WINDOW, 'increment')]);
 const clientIp = req => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
 
 /* ------------------------------------------------------------------ */
@@ -357,7 +392,7 @@ async function handler(req, res) {
 
     /* ---------- unauthenticated ---------- */
     if (action === 'signup') {
-      if (hit('su:' + ip, 3600000) > 10) return fail(res, 429, 'RATE_LIMITED', 'Too many attempts. Try again later.');
+      if (await rateCount('su:' + ip, 3600000, 'increment') > 10) return fail(res, 429, 'RATE_LIMITED', 'Too many attempts. Try again later.');
       const businessName = text(String(body.businessName || '').trim(), 80);
       const username = norm(body.username), password = String(body.password || '');
       if (businessName.length < 2) return fail(res, 400, 'BUSINESS_NAME', 'Enter your business name (2–80 characters).');
@@ -379,11 +414,11 @@ async function handler(req, res) {
     if (action === 'login') {
       const username = norm(body.username), password = String(body.password || '');
       if (!validUsername(username) || !password || password.length > 128) return fail(res, 401, 'LOGIN_INVALID', 'Invalid login or password');
-      if (lockedOut(username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
+      if (await lockedOut(username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
       const p = await findPrincipal(username);
       const ok = await verifyPin(password, p.hash || DUMMY_HASH); // always do the work: no user-enumeration timing signal
-      if (!p.ws || !ok) { noteFailure(username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Invalid login or password'); }
-      buckets.delete('u:' + username);
+      if (!p.ws || !ok) { await noteFailure(username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Invalid login or password'); }
+      await rateCount('u:' + username, LOCK_WINDOW, 'reset');
       let hash = p.hash;
       if (LEGACY_SHA256.test(hash)) { // upgrade unsalted legacy hashes on successful login
         try {
@@ -492,8 +527,8 @@ async function handler(req, res) {
       const newUsername = norm(body.newUsername), newPassword = String(body.newPassword || ''), current = String(body.currentPassword || '');
       if (!validUsername(newUsername)) return fail(res, 400, 'USERNAME_INVALID', 'Login must be 3–100 characters with no spaces.');
       if (!validPassword(newPassword)) return fail(res, 400, 'PASSWORD_INVALID', 'Password must be 8–128 characters.');
-      if (lockedOut(a.username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
-      if (!(await verifyPin(current, a.hash))) { noteFailure(a.username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Current password is incorrect.'); }
+      if (await lockedOut(a.username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
+      if (!(await verifyPin(current, a.hash))) { await noteFailure(a.username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Current password is incorrect.'); }
       if (newUsername !== a.username && await usernameTaken(newUsername)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already taken.');
       const pin_hash = await hashPin(newPassword);
       try {
@@ -503,6 +538,7 @@ async function handler(req, res) {
         if (isDuplicate(e)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already taken.');
         throw e;
       }
+      await rateCount('u:' + a.username, LOCK_WINDOW, 'reset');
       return send(res, 200, { ok: true, username: newUsername, token: issueToken(ws, a.member, pin_hash) });
     }
 
@@ -518,13 +554,31 @@ async function handler(req, res) {
     if (!canWrite) return fail(res, 402, 'SUBSCRIPTION_ENDED', 'Your trial or subscription has ended. Renew to keep saving changes.', { account: access(ws, Date.now(), { role }) });
 
     const incoming = cleanState(body);
-    // Optimistic concurrency: only overwrite the row we merged against; otherwise re-read and re-merge.
+    // Staff accounts may record daily activity, but must not mutate shared master/credit
+    // records through a forged full-state push. Enforce this on the server, not the UI.
+    // The comparison is performed against the latest remote snapshot inside the
+    // optimistic-concurrency loop so retries cannot bypass the guard.
     for (let attempt = 0; attempt < 4; attempt++) {
       const row = (await sb(stateUrl + '&select=id,data,updated_at'))[0];
       const remote = row ? cleanState(row.data) : null;
       if (remote?.resetAt && incoming.resetAt !== remote.resetAt) return fail(res, 409, 'RESET', 'This business data was reset on another device. Reloading.');
+      // Clients send the revision returned by their last pull/push. Reject stale
+      // snapshots before merging so an offline device cannot silently overwrite
+      // a newer shared record. Older clients that omit the field remain compatible.
+      if (row && Object.prototype.hasOwnProperty.call(body, 'baseUpdatedAt') &&
+          String(body.baseUpdatedAt || '') !== String(row.updated_at || '')) {
+        return fail(res, 409, 'STALE_SYNC', 'Cloud data changed on another device. Refreshing and merging your latest data.');
+      }
+      if (role === 'staff') {
+        const protectedKeys = ['products', 'deletedProductIds', 'debtors', 'creditSales', 'payments'];
+        const current = remote || emptyState();
+        const changed = protectedKeys.some(key => JSON.stringify(incoming[key]) !== JSON.stringify(current[key]));
+        if (changed) return fail(res, 403, 'FORBIDDEN', 'Staff accounts cannot change products, debtors, credit sales or payments. Ask the account owner to make this change.');
+      }
       const state = remote ? mergeState(row.data, incoming) : incoming;
-      const now = new Date().toISOString();
+      // Revision timestamps must be strictly increasing even when two writes
+      // occur within the same millisecond.
+      const now = new Date(Math.max(Date.now(), (Date.parse(row?.updated_at || '') || 0) + 1)).toISOString();
       if (row) {
         const saved = await sb(stateUrl + '&updated_at=eq.' + enc(row.updated_at), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data: state, updated_at: now }) });
         if (Array.isArray(saved) && saved.length) return send(res, 200, { ok: true, updatedAt: saved[0].updated_at || now });
@@ -545,5 +599,6 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._internals = {
   hashPin, verifyPin, signToken, readToken, fingerprint, cleanState, mergeById, mergeState, access, norm,
-  validUsername, validPassword, PRICE_PER_USER, SESSION_TTL_MS
+  validUsername, validPassword, PRICE_PER_USER, SESSION_TTL_MS,
+  _resetRateLimits: () => { buckets.clear(); rateRpcUnavailable = false; }
 };
