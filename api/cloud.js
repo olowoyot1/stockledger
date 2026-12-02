@@ -170,15 +170,15 @@ const cleanDay = (date, d) => {
 };
 const cleanDebtor = d => isObj(d) && text(d.id, 80)
   ? { id: text(d.id, 80), name: text(d.name, 120), phone: text(d.phone, 40), address: text(d.address, 200), creditLimit: amount(d.creditLimit),
-      openingBalance: Number.isFinite(Number(d.openingBalance)) ? Math.max(-1e12, Math.min(1e12, Number(d.openingBalance))) : 0, notes: text(d.notes, 500), createdAt: stamp(d.createdAt), updatedAt: stamp(d.updatedAt) }
+      openingBalance: Number.isFinite(Number(d.openingBalance)) ? Math.max(-1e12, Math.min(1e12, Number(d.openingBalance))) : 0, branchId: text(d.branchId, 80) || 'MAIN', notes: text(d.notes, 500), createdAt: stamp(d.createdAt), updatedAt: stamp(d.updatedAt) }
   : null;
 const cleanCreditSale = s => isObj(s) && text(s.id, 80) && text(s.debtorId, 80)
-  ? { id: text(s.id, 80), date: isDate(s.date) ? s.date : '', debtorId: text(s.debtorId, 80),
+  ? { id: text(s.id, 80), date: isDate(s.date) ? s.date : '', branchId: text(s.branchId, 80) || 'MAIN', debtorId: text(s.debtorId, 80),
       items: list(s.items, i => isObj(i) ? { productId: text(i.productId, 64), name: text(i.name, 120), qty: amount(i.qty), unitPrice: amount(i.unitPrice), total: amount(i.total) } : null, 50),
       total: amount(s.total), paid: amount(s.paid), dueDate: isDate(s.dueDate) ? s.dueDate : '', notes: text(s.notes, 500), createdAt: stamp(s.createdAt), updatedAt: stamp(s.updatedAt) }
   : null;
 const cleanPayment = p => isObj(p) && text(p.id, 80) && text(p.debtorId, 80)
-  ? { id: text(p.id, 80), date: isDate(p.date) ? p.date : '', debtorId: text(p.debtorId, 80), amount: amount(p.amount), method: text(p.method, 30), reference: text(p.reference, 120), notes: text(p.notes, 500), createdAt: stamp(p.createdAt), updatedAt: stamp(p.updatedAt) }
+  ? { id: text(p.id, 80), date: isDate(p.date) ? p.date : '', branchId: text(p.branchId, 80) || 'MAIN', debtorId: text(p.debtorId, 80), amount: amount(p.amount), method: text(p.method, 30), reference: text(p.reference, 120), notes: text(p.notes, 500), createdAt: stamp(p.createdAt), updatedAt: stamp(p.updatedAt) }
   : null;
 
 const cleanLedgerRecord = (r, kind) => {
