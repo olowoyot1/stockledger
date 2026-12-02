@@ -223,7 +223,7 @@
 
   function wipeLocal() {
     products = []; days = {}; deletedProductIds = []; deletedDays = {}; dirty.d = dirty.p = false; ui.edit = null; saveUI();
-    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays ? '{}' : '[]'));
+    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays ? '{}' : '[]'));
   }
 
   async function cloudPull() {
@@ -956,8 +956,30 @@
     setTimeout(cloudPull, 250);
   }
 
+  function receiveStock(productId, baseQty) {
+    if (!guard()) return false;
+    const p = products.find(x => String(x.id) === String(productId)), qty = num(baseQty);
+    if (!p || !qty) throw new Error('Select a product and enter a valid quantity.');
+    const date = today(), current = days[date] || { date, rows: [] };
+    const nextRows = Array.isArray(current.rows) ? [...current.rows] : [];
+    let row = nextRows.find(x => String(x.id) === String(productId));
+    if (!row) {
+      const opening = openStock(p, date);
+      row = { id: p.id, category: p.category, name: p.name, price: num(p.price), opening, added: 0,
+        closing: opening, baseUnit: p.baseUnit || 'Piece', units: productUnits(p), currency: p.currency || 'NGN', transactions: [] };
+      nextRows.push(row);
+    }
+    row.added = num(row.added) + qty;
+    row.closing = num(row.closing) + qty;
+    const next = { ...current, date, updatedAt: new Date().toISOString(), rows: nextRows };
+    days = { ...days, [date]: next };
+    write(KEYS.days, days);
+    renderAll();
+    return true;
+  }
+
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock };
 
   function boot() {
     enhanceDates();
