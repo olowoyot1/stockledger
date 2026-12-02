@@ -24,6 +24,7 @@
   const journals = () => records(keys().journals);
   const supplierPayments = () => records(keys().supplierPayments);
   const posSales = () => records(keys().posSales);
+  const bankReconciliations = () => records(keys().bankReconciliations);
   const products = () => records(keys().products);
   const DEFAULT_ACCOUNTS = [
     ['1000','Cash on Hand','asset','debit'],['1010','Bank','asset','debit'],['1100','Accounts Receivable','asset','debit'],['1150','Sales Clearing','asset','debit'],
@@ -195,6 +196,60 @@
         [journalLine(cashCode(s.paymentMethod),Number(s.amount),0,currency),journalLine('1150',0,Number(s.amount),currency)]);
     });
   }
+  function parseStatementCsv(text) {
+    const rows=[]; let row=[], value='', quoted=false;
+    for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){value+='"';i++;}else if(ch==='"')quoted=false;else value+=ch;}
+      else if(ch==='"')quoted=true;else if(ch===','){row.push(value);value='';}else if(ch==='\n'){row.push(value);rows.push(row);row=[];value='';}else if(ch!=='\r')value+=ch;}
+    if(value.length||row.length){row.push(value);rows.push(row);}
+    return rows.filter(r=>r.some(x=>String(x).trim()));
+  }
+  function renderBankReconciliation() {
+    const rows=byNewest(inBranch(bankReconciliations())).slice(0,500), cash=inBranch(cashEntries()).filter(x=>/bank|pos/i.test(String(x.paymentMethod||'')));
+    const matched=rows.filter(x=>x.status==='matched'), pending=rows.filter(x=>x.status!=='matched');
+    const totals={};
+    rows.forEach(x=>{const cur=x.currency||'NGN';totals[cur] ||= {statement:0,matched:0};totals[cur].statement+=(x.direction==='in'?1:-1)*Number(x.amount||0);if(x.status==='matched'){const book=cash.find(e=>e.id===x.matchedCashEntryId);if(book)totals[cur].matched+=(book.direction==='in'?1:-1)*Number(book.amount||0);}});
+    $('bankReconciliationSummary').innerHTML=[['Statement lines',rows.length],['Matched',matched.length],['Unmatched',pending.length]].map(([a,b])=>'<div class="metric"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong></div>').join('')+
+      Object.entries(totals).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' statement net</span><strong>'+money(x.statement,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' matched net</span><strong>'+money(x.matched,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' difference</span><strong>'+money(x.statement-x.matched,cur)+'</strong></div>').join('');
+    $('bankReconciliationTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th>Direction</th><th>Amount</th><th>Match</th></tr></thead><tbody>'+
+      (rows.map(x=>{
+        const options=cash.filter(e=>e.id===x.matchedCashEntryId || (e.direction===x.direction && (e.currency||'NGN')===(x.currency||'NGN') && Math.abs(Number(e.amount||0)-Number(x.amount||0))<0.01))
+          .map(e=>'<option value="'+esc(e.id)+'"'+(e.id===x.matchedCashEntryId?' selected':'')+'>'+esc(e.date+' · '+e.name+' · '+money(e.amount,e.currency||'NGN'))+'</option>').join('');
+        return '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.reference||'—')+'</td><td>'+esc(x.direction)+'</td><td>'+money(x.amount,x.currency||'NGN')+'</td><td>'+(x.status==='matched'?'<b>Matched</b>':'<select data-bank-match="'+esc(x.id)+'"><option value="">Choose cashbook entry</option>'+options+'</select><button type="button" class="btn btn-light bank-match-btn" data-id="'+esc(x.id)+'">Match</button>')+'</td></tr>';
+      }).join('')||'<tr><td colspan="6" class="muted">Import a bank statement CSV to start reconciliation.</td></tr>')+'</tbody></table></div>';
+  }
+  async function importBankStatement() {
+    if(!guard()) return;
+    const file=$('bankStatementFile').files?.[0]; if(!file) return notify('Choose a bank statement CSV file.');
+    if(file.size>5*1024*1024) return notify('Statement file exceeds 5 MB.');
+    try{
+      const parsed=parseStatementCsv(await file.text()), headers=(parsed.shift()||[]).map(x=>String(x).trim().toLowerCase());
+      const idx={date:headers.findIndex(x=>x==='date'||x.includes('transaction date')),description:headers.findIndex(x=>x.includes('description')||x.includes('narration')),amount:headers.findIndex(x=>x==='amount'||x.includes('amount')),reference:headers.findIndex(x=>x.includes('reference')||x.includes('ref')),currency:headers.findIndex(x=>x.includes('currency'))};
+      if(idx.date<0||idx.amount<0) throw new Error('CSV must include Date and Amount columns.');
+      const existing=bankReconciliations(), cash=inBranch(cashEntries()).filter(x=>/bank|pos/i.test(String(x.paymentMethod||''))), stamp=now();
+      let added=0;
+      parsed.forEach((r,n)=>{
+        const dateRaw=String(r[idx.date]||'').trim(), date=(()=>{const sep=dateRaw.includes('/')?'/':dateRaw.includes('.')?'.':'-';const parts=dateRaw.split(sep);if(parts.length===3&&parts[0].length===4)return parts[0]+'-'+parts[1].padStart(2,'0')+'-'+parts[2].padStart(2,'0');if(parts.length===3&&parts[2].length===4)return parts[2]+'-'+parts[1].padStart(2,'0')+'-'+parts[0].padStart(2,'0');const d=new Date(dateRaw);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);})();
+        const amountRaw=String(r[idx.amount]||'').replace(/[₦$£€,\s]/g,'').replace(/^\((.*)\)$/,'-$1');
+        const signed=Number(amountRaw); if(!date||!Number.isFinite(signed)||signed===0) return;
+        const direction=signed>0?'in':'out', amount=Math.abs(signed), currency=idx.currency>=0&&/^[A-Z]{3}$/i.test(r[idx.currency]||'')?String(r[idx.currency]).toUpperCase():'NGN';
+        const reference=idx.reference>=0?String(r[idx.reference]||'').trim():'', name=idx.description>=0?String(r[idx.description]||'').trim():'Bank statement line';
+        const id='BANK-'+date+'-'+(reference||Math.round(amount*100)+'-'+n);
+        const candidates=cash.filter(e=>e.direction===direction&&(e.currency||'NGN')===currency&&Math.abs(Number(e.amount||0)-amount)<0.01&&Math.abs((new Date(e.date+'T00:00:00')-new Date(date+'T00:00:00'))/86400000)<=5&&(!reference||!e.reference||String(e.reference)===reference));
+        const old=existing.find(x=>x.id===id);
+        const match=old?.matchedCashEntryId ? old.matchedCashEntryId : (candidates.length===1?candidates[0].id:'');
+        const record={id,kind:'bankReconciliation',date,branchId:activeBranch(),statementName:file.name,name,reference,amount,currency,direction,status:match?'matched':'pending',matchedCashEntryId:match,createdAt:old?.createdAt||stamp,updatedAt:stamp};
+        const at=existing.findIndex(x=>x.id===id); if(at>=0) existing[at]=record; else existing.push(record); added++;
+      });
+      if(!added) throw new Error('No valid statement lines found. Check the Date and Amount columns.');
+      write(keys().bankReconciliations,existing); $('bankStatementFile').value=''; renderBankReconciliation(); notify(added+' bank statement line(s) imported.');
+    }catch(e){notify(e.message||'Could not import statement.');}
+  }
+  function matchBankLine(idValue,cashId) {
+    const list=bankReconciliations(), line=list.find(x=>x.id===idValue), cash=inBranch(cashEntries()).find(x=>x.id===cashId);
+    if(!line||!cash||cash.direction!==line.direction||(cash.currency||'NGN')!==(line.currency||'NGN')||Math.abs(Number(cash.amount||0)-Number(line.amount||0))>=0.01) return notify('Selected cashbook entry does not match this statement line.');
+    if(list.some(x=>x.matchedCashEntryId===cashId&&x.id!==idValue)) return notify('This cashbook entry is already matched.');
+    line.matchedCashEntryId=cashId;line.status='matched';line.updatedAt=now();write(keys().bankReconciliations,list);renderBankReconciliation();
+  }
   function renderAccounting() {
     $('accountTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th></tr></thead><tbody>'+accounts().map(a=>'<tr><td>'+esc(a.code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.type)+'</td></tr>').join('')+'</tbody></table></div>';
     const contra=accounts().filter(a=>a.active && !['1000','1010'].includes(a.code));
@@ -214,6 +269,13 @@
       if(a.type==='expense') { const value=Number(line.debit||0)-Number(line.credit||0); sums[cur].expenses+=value; if(a.code==='5000') sums[cur].cogs+=value; }
     }));
     $('plSummary').innerHTML=Object.entries(sums).map(([cur,s])=>'<div class="metric"><span>'+cur+' revenue</span><strong>'+money(s.income,cur)+'</strong></div><div class="metric"><span>'+cur+' cost of sales</span><strong>'+money(s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' gross profit</span><strong>'+money(s.income-s.cogs,cur)+'</strong></div><div class="metric"><span>'+cur+' net profit</span><strong>'+money(s.income-s.expenses,cur)+'</strong></div>').join('') || '<p class="muted">No posted journal activity in this date range.</p>';
+    const cashFlow={};
+    entries.forEach(j=>j.lines.forEach(line=>{
+      if(!['1000','1010'].includes(String(line.accountCode))) return;
+      const cur=line.currency||'NGN';cashFlow[cur] ||= {inflow:0,outflow:0};
+      cashFlow[cur].inflow+=Number(line.debit||0);cashFlow[cur].outflow+=Number(line.credit||0);
+    }));
+    $('cashFlowSummary').innerHTML=Object.entries(cashFlow).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' cash inflows</span><strong>'+money(x.inflow,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' cash outflows</span><strong>'+money(x.outflow,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' net cash movement</span><strong>'+money(x.inflow-x.outflow,cur)+'</strong></div>').join('') || '<p class="muted">No cash or bank movements posted in this date range.</p>';
     const consolidated={};
     journals().filter(j=>j.status!=='void' && j.date>=start && j.date<=end).forEach(j=>{
       const branchId=j.branchId||'MAIN';
@@ -276,7 +338,7 @@
     const owner = SL().account()?.role !== 'staff';
     ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm','manualJournalForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
     if (owner) { ensureAccounts(); syncSalesJournals(); syncCreditJournals(); syncPosJournals(); }
-    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
+    renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderBankReconciliation(); renderSummary(); renderAccounting();
   }
   function bind() {
     if (!$('finance') || $('finance').dataset.bound) return;
@@ -284,6 +346,14 @@
     ['purchaseDate','expenseDate','cashDate','supplierPaymentDate','manualJournalDate'].forEach(id => { $(id).value = SL().today(); });
     $('plFrom').value = monthStart(); $('plTo').value = SL().today();
     $('runPLBtn').addEventListener('click', renderAccounting);
+    $('importBankStatementBtn').disabled=!['owner','superadmin'].includes(SL().account()?.role);
+    $('bankStatementFile').disabled=!['owner','superadmin'].includes(SL().account()?.role);
+    $('importBankStatementBtn').addEventListener('click', importBankStatement);
+    $('bankReconciliationTable').addEventListener('click', e=>{
+      const btn=e.target.closest('.bank-match-btn'); if(!btn) return;
+      const select=$('bankReconciliationTable').querySelector('select[data-bank-match="'+btn.dataset.id+'"]');
+      if(select?.value) matchBankLine(btn.dataset.id,select.value);
+    });
     if (!branchRecords().length) {
       write(keys().branches, [{ id: 'MAIN', name: 'Main Branch', createdAt: now(), updatedAt: now() }]);
     }

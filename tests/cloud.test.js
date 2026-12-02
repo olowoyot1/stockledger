@@ -166,6 +166,13 @@ test('POS receipts retain receipt numbers and converted line quantities', () => 
   assert.equal(s.posSales[0].lines[0].unitPrice,900);
 });
 
+test('bank reconciliation records preserve match status and cashbook links', () => {
+  const s=I.cleanState({bankReconciliations:[{id:'BANK-1',kind:'bankReconciliation',date:'2026-12-01',branchId:'MAIN',statementName:'dec.csv',name:'Transfer from customer',reference:'REF-22',amount:500,currency:'NGN',direction:'in',status:'matched',matchedCashEntryId:'CASH-1'}]});
+  assert.equal(s.bankReconciliations.length,1);
+  assert.equal(s.bankReconciliations[0].status,'matched');
+  assert.equal(s.bankReconciliations[0].matchedCashEntryId,'CASH-1');
+});
+
 test('credit record merge prefers the newest timestamp on either device', () => {
   const old = '2026-11-30T10:00:00.000Z', fresh = '2026-11-30T11:00:00.000Z';
   const remote = {
