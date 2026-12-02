@@ -207,7 +207,7 @@
     const rows=byNewest(inBranch(bankReconciliations())).slice(0,500), cash=inBranch(cashEntries()).filter(x=>/bank|pos/i.test(String(x.paymentMethod||'')));
     const matched=rows.filter(x=>x.status==='matched'), pending=rows.filter(x=>x.status!=='matched');
     const totals={};
-    rows.forEach(x=>{const cur=x.currency||'NGN';totals[cur] ||= {statement:0,matched:0};totals[cur].statement+=(x.direction==='in'?1:-1)*Number(x.amount||0);if(x.status==='matched')totals[cur].matched+=(x.direction==='in'?1:-1)*Number(x.amount||0);});
+    rows.forEach(x=>{const cur=x.currency||'NGN';totals[cur] ||= {statement:0,matched:0};totals[cur].statement+=(x.direction==='in'?1:-1)*Number(x.amount||0);if(x.status==='matched'){const book=cash.find(e=>e.id===x.matchedCashEntryId);if(book)totals[cur].matched+=(book.direction==='in'?1:-1)*Number(book.amount||0);}});
     $('bankReconciliationSummary').innerHTML=[['Statement lines',rows.length],['Matched',matched.length],['Unmatched',pending.length]].map(([a,b])=>'<div class="metric"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong></div>').join('')+
       Object.entries(totals).map(([cur,x])=>'<div class="metric"><span>'+esc(cur)+' statement net</span><strong>'+money(x.statement,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' matched net</span><strong>'+money(x.matched,cur)+'</strong></div><div class="metric"><span>'+esc(cur)+' difference</span><strong>'+money(x.statement-x.matched,cur)+'</strong></div>').join('');
     $('bankReconciliationTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Reference</th><th>Direction</th><th>Amount</th><th>Match</th></tr></thead><tbody>'+
