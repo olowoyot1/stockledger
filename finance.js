@@ -164,6 +164,10 @@
     const contra=accounts().filter(a=>a.active && !['1000','1010'].includes(a.code));
     $('cashContraAccount').innerHTML=contra.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' — '+a.name)+'</option>').join('');
     if(!$('cashContraAccount').value) $('cashContraAccount').value='3000';
+    const accountOptions=accounts().filter(a=>a.active).map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' — '+a.name)+'</option>').join('');
+    $('manualJournalDebit').innerHTML=accountOptions; $('manualJournalCredit').innerHTML=accountOptions;
+    if(!$('manualJournalDebit').value) $('manualJournalDebit').value='1000';
+    if(!$('manualJournalCredit').value) $('manualJournalCredit').value='3000';
     const start=$('plFrom').value || monthStart(), end=$('plTo').value || SL().today();
     const entries=inBranch(journals()).filter(j=>j.status!=='void' && j.date>=start && j.date<=end);
     const sums={};
@@ -214,14 +218,14 @@
   function render() {
     if (!$('finance') || !SL()) return;
     const owner = SL().account()?.role !== 'staff';
-    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
+    ['branchForm','supplierForm','purchaseForm','expenseForm','cashForm','transferForm','stockCountForm','supplierPaymentForm','manualJournalForm'].forEach(id => { const form=$(id); if(form) form.querySelectorAll('input,select,button').forEach(x=>x.disabled=!owner); });
     if (owner) { ensureAccounts(); syncSalesJournals(); }
     renderBranches(); renderSuppliers(); renderProductOptions(); renderTables(); renderInventoryTables(); renderSummary(); renderAccounting();
   }
   function bind() {
     if (!$('finance') || $('finance').dataset.bound) return;
     $('finance').dataset.bound = '1';
-    ['purchaseDate','expenseDate','cashDate','supplierPaymentDate'].forEach(id => { $(id).value = SL().today(); });
+    ['purchaseDate','expenseDate','cashDate','supplierPaymentDate','manualJournalDate'].forEach(id => { $(id).value = SL().today(); });
     $('plFrom').value = monthStart(); $('plTo').value = SL().today();
     $('runPLBtn').addEventListener('click', renderAccounting);
     if (!branchRecords().length) {
@@ -245,6 +249,17 @@
       const name=$('supplierName').value.trim(); if(!name) return;
       const all=suppliers(); all.push({id:id('SUP'),name,phone:$('supplierPhone').value.trim(),address:$('supplierAddress').value.trim(),createdAt:now(),updatedAt:now()});
       write(keys().suppliers,all); e.target.reset(); render(); notify('Supplier saved.');
+    });
+    $('manualJournalForm').addEventListener('submit', e => {
+      e.preventDefault(); if(!guard()) return;
+      const debit=$('manualJournalDebit').value, credit=$('manualJournalCredit').value, amount=Number($('manualJournalAmount').value);
+      if(!debit || !credit || debit===credit || !(amount>0)) return notify('Choose two different accounts and enter a positive amount.');
+      const stamp=now(), date=dateVal('manualJournalDate'), currency=$('manualJournalCurrency').value, journalId=id('JRN');
+      try {
+        postJournal(journalId,date,$('manualJournalDescription').value.trim(),'manual',journalId,activeBranch(),
+          [journalLine(debit,amount,0,currency),journalLine(credit,0,amount,currency)]);
+        e.target.reset(); $('manualJournalDate').value=SL().today(); render(); notify('Balanced journal posted.');
+      } catch(err) { notify(err.message || 'Could not post journal.'); }
     });
     $('supplierPaymentForm').addEventListener('submit', e => {
       e.preventDefault(); if(!guard()) return;
