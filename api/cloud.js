@@ -527,8 +527,8 @@ async function handler(req, res) {
       const newUsername = norm(body.newUsername), newPassword = String(body.newPassword || ''), current = String(body.currentPassword || '');
       if (!validUsername(newUsername)) return fail(res, 400, 'USERNAME_INVALID', 'Login must be 3–100 characters with no spaces.');
       if (!validPassword(newPassword)) return fail(res, 400, 'PASSWORD_INVALID', 'Password must be 8–128 characters.');
-      if (lockedOut(a.username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
-      if (!(await verifyPin(current, a.hash))) { noteFailure(a.username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Current password is incorrect.'); }
+      if (await lockedOut(a.username, ip)) return fail(res, 429, 'RATE_LIMITED', 'Too many failed attempts. Try again in 15 minutes.');
+      if (!(await verifyPin(current, a.hash))) { await noteFailure(a.username, ip); return fail(res, 401, 'LOGIN_INVALID', 'Current password is incorrect.'); }
       if (newUsername !== a.username && await usernameTaken(newUsername)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already taken.');
       const pin_hash = await hashPin(newPassword);
       try {
@@ -538,6 +538,7 @@ async function handler(req, res) {
         if (isDuplicate(e)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already taken.');
         throw e;
       }
+      await rateCount('u:' + a.username, LOCK_WINDOW, 'reset');
       return send(res, 200, { ok: true, username: newUsername, token: issueToken(ws, a.member, pin_hash) });
     }
 
