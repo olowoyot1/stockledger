@@ -242,7 +242,7 @@ function cleanBranchTombstones(value) {
   }
   return out;
 }
-const cleanAccount = a => isObj(a) && text(a.id, 80) && /^\\d{3,6}$/.test(String(a.code || '')) &&
+const cleanAccount = a => isObj(a) && text(a.id, 80) && /^\d{3,6}$/.test(String(a.code || '')) &&
   ['asset','liability','equity','income','expense'].includes(a.type)
   ? { id: text(a.id,80), code: String(a.code), name: text(a.name,120), type: a.type,
       normalBalance: a.normalBalance === 'credit' ? 'credit' : 'debit', active: a.active !== false, system: !!a.system }
