@@ -230,7 +230,14 @@ test('staff: owner adds, staff signs in, staff is restricted, owner removes', as
   assert.equal(staff.body.workspaceId, owner.workspaceId);
   assert.equal((await call({ action: 'listUsers' }, staff.body.token)).status, 403);
   assert.equal((await call({ action: 'resetData' }, staff.body.token)).status, 403);
-  assert.equal((await call({ action: 'push', products: [{ id: 'S', name: 'S' }] }, staff.body.token)).status, 200);
+  // Staff cannot modify protected shared records through a forged full-state push.
+  const blocked = await call({ action: 'push', products: [{ id: 'S', name: 'S' }] }, staff.body.token);
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.code, 'FORBIDDEN');
+  // Staff can still submit daily operational records without changing master data.
+  const daily = await call({ action: 'push', days: { '2026-11-30': day('2026-11-30', []) } }, staff.body.token);
+  assert.equal(daily.status, 200);
+  assert.ok(db.tables.delite_cravings_state[0].data.days['2026-11-30']);
   assert.equal((await call({ action: 'removeUser', userId: 'not-a-uuid' }, owner.token)).status, 400);
   const id = added.body.users[0].id;
   assert.equal((await call({ action: 'removeUser', userId: id }, owner.token)).body.users.length, 0);
