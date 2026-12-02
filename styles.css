@@ -420,3 +420,9 @@ tbody tr:hover td{background:#f6fbf8}
 #finance .table-wrap{max-width:100%;overflow:auto}
 #finance table{min-width:620px}
 #finance .metric strong{font-size:clamp(18px,2vw,26px)}
+
+
+/* Multi-branch selector */
+.branch-picker{display:inline-flex;align-items:center}
+.branch-picker select{max-width:170px;min-height:38px;padding:7px 28px 7px 10px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-weight:650}
+@media(max-width:640px){.branch-picker select{max-width:118px;font-size:12px}.top-actions{gap:6px}}

@@ -10,7 +10,8 @@
   // Storage keys keep their legacy names so existing installs keep their data.
   const KEYS = { products: 'dc_products_v3', days: 'dc_days_v3', deleted: 'dc_deleted_products_v1', deletedDays: 'dc_deleted_days_v1', epoch: 'dc_reset_epoch_v1',
     debtors: 'dc_debtors_v1', credit: 'dc_credit_sales_v1', payments: 'dc_debtor_payments_v1',
-    suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1', account: 'dc_account' };
+    suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1',
+    branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', activeBranch: 'dc_active_branch_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
   const CATS = ['Drinks', 'Snacks', 'Bread', 'Akara'];
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024, MAX_IMPORT_ROWS = 5000, MAX_RANGE_DAYS = 1830;
@@ -51,6 +52,11 @@
   let deletedProductIds = read(KEYS.deleted, []); if (!Array.isArray(deletedProductIds)) deletedProductIds = [];
   let days = read(KEYS.days, {}); if (!days || typeof days !== 'object' || Array.isArray(days)) days = {};
   let deletedDays = read(KEYS.deletedDays, {}); if (!deletedDays || typeof deletedDays !== 'object' || Array.isArray(deletedDays)) deletedDays = {};
+  let activeBranchId = localStorage.getItem(KEYS.activeBranch) || 'MAIN';
+  let branchDays = read(KEYS.branchDays, {}); if (!branchDays || typeof branchDays !== 'object' || Array.isArray(branchDays)) branchDays = {};
+  let branchDeletedDays = read(KEYS.branchDeletedDays, {}); if (!branchDeletedDays || typeof branchDeletedDays !== 'object' || Array.isArray(branchDeletedDays)) branchDeletedDays = {};
+  if (!branchDays[activeBranchId]) branchDays[activeBranchId] = days; else days = branchDays[activeBranchId];
+  if (!branchDeletedDays[activeBranchId]) branchDeletedDays[activeBranchId] = deletedDays; else deletedDays = branchDeletedDays[activeBranchId];
   let rows = [];
   let ui = (() => { try { return JSON.parse(sessionStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
   const saveUI = () => { try { sessionStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch { /* ignore */ } };
@@ -164,7 +170,8 @@
       do {
         cloud.queued = false; passes++;
         try {
-          const saved = await api('push', { products, days, deletedProductIds, deletedDays, resetAt: read(KEYS.epoch, ''),
+          branchDays[activeBranchId] = days; branchDeletedDays[activeBranchId] = deletedDays;
+          const saved = await api('push', { products, days: branchDays.MAIN || {}, deletedProductIds, deletedDays: branchDeletedDays.MAIN || {}, branchDays, branchDeletedDays, resetAt: read(KEYS.epoch, ''),
             debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
             suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
             cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []),
@@ -222,8 +229,9 @@
   function applyTombstones(d, tombs) { Object.entries(tombs).forEach(([date, at]) => { if (d[date] && Date.parse(at) >= dayTime(d[date])) delete d[date]; }); return d; }
 
   function wipeLocal() {
-    products = []; days = {}; deletedProductIds = []; deletedDays = {}; dirty.d = dirty.p = false; ui.edit = null; saveUI();
-    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays ? '{}' : '[]'));
+    products = []; days = {}; deletedProductIds = []; deletedDays = {}; branchDays = { MAIN: {} }; branchDeletedDays = { MAIN: {} }; activeBranchId = 'MAIN'; dirty.d = dirty.p = false; ui.edit = null; saveUI();
+    localStorage.setItem(KEYS.activeBranch, activeBranchId);
+    [KEYS.products, KEYS.days, KEYS.deleted, KEYS.deletedDays, KEYS.debtors, KEYS.credit, KEYS.payments, KEYS.suppliers, KEYS.purchases, KEYS.expenses, KEYS.cash, KEYS.branches, KEYS.branchDays, KEYS.branchDeletedDays].forEach(k => localStorage.setItem(k, k === KEYS.days || k === KEYS.deletedDays || k === KEYS.branchDays || k === KEYS.branchDeletedDays ? '{}' : '[]'));
   }
 
   async function cloudPull() {
@@ -237,7 +245,9 @@
       storeAccount(out.account);
       if (out.exists && out.data) {
         const remote = out.data;
-        if (remote.resetAt && remote.resetAt !== read(KEYS.epoch, '')) { wipeLocal(); localStorage.setItem(KEYS.epoch, JSON.stringify(remote.resetAt)); }
+        if (remote.resetAt && remote.resetAt !== read(KEYS.epoch, '')) {
+          wipeLocal(); localStorage.setItem(KEYS.epoch, JSON.stringify(remote.resetAt));
+        }
         const localDebtors = read(KEYS.debtors, []), localSales = read(KEYS.credit, []), localPayments = read(KEYS.payments, []);
         const ledgerKeys = [[KEYS.suppliers, 'suppliers'], [KEYS.purchases, 'purchases'], [KEYS.expenses, 'expenses'], [KEYS.cash, 'cashEntries'], [KEYS.branches, 'branches']];
         const localLedger = Object.fromEntries(ledgerKeys.map(([key, field]) => [field, read(key, [])]));
@@ -245,21 +255,41 @@
         const gone = new Set(deletedProductIds);
         products = (dirty.p ? mergeRecords(products, remote.products) : mergeRecords(remote.products, products)).filter(p => !gone.has(String(p.id)));
         ensureSkus();
-        Object.entries(remote.deletedDays || {}).forEach(([d, at]) => { if (!deletedDays[d] || at > deletedDays[d]) deletedDays[d] = at; });
-        days = applyTombstones(mergeDays(days, remote.days || {}), deletedDays);
+
+        branchDays[activeBranchId] = days;
+        branchDeletedDays[activeBranchId] = deletedDays;
+        const remoteBranchDays = remote.branchDays && typeof remote.branchDays === 'object' ? remote.branchDays : {};
+        const remoteBranchDeleted = remote.branchDeletedDays && typeof remote.branchDeletedDays === 'object' ? remote.branchDeletedDays : {};
+        remoteBranchDays.MAIN = mergeDays(remote.days || {}, remoteBranchDays.MAIN || {});
+        remoteBranchDeleted.MAIN = { ...(remote.deletedDays || {}), ...(remoteBranchDeleted.MAIN || {}) };
+        const allBranches = new Set([...Object.keys(branchDays), ...Object.keys(remoteBranchDays), ...Object.keys(branchDeletedDays), ...Object.keys(remoteBranchDeleted), 'MAIN']);
+        const mergedDays = {}, mergedDeleted = {};
+        allBranches.forEach(id => {
+          const tombs = { ...(branchDeletedDays[id] || {}), ...(remoteBranchDeleted[id] || {}) };
+          const merged = applyTombstones(mergeDays(branchDays[id] || {}, remoteBranchDays[id] || {}), tombs);
+          mergedDays[id] = merged; mergedDeleted[id] = tombs;
+        });
+        branchDays = mergedDays; branchDeletedDays = mergedDeleted;
+        days = branchDays[activeBranchId] || {}; deletedDays = branchDeletedDays[activeBranchId] || {};
         const debtors = mergeCreditRecords(localDebtors, remote.debtors), creditSales = mergeCreditRecords(localSales, remote.creditSales), payments = mergeCreditRecords(localPayments, remote.payments);
+        const mergedLedger = Object.fromEntries(ledgerKeys.map(([key, field]) => [field, mergeCreditRecords(localLedger[field], remote[field] || [])]));
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-        needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || []) || !same(days, remote.days || {}) || !same(deletedDays, remote.deletedDays || {})
+        needsPush = !same(products, remote.products) || !same(deletedProductIds, remote.deletedProductIds || [])
+          || !same(branchDays, { ...(remote.branchDays || {}), MAIN: mergeDays(remote.days || {}, remote.branchDays?.MAIN || {}) })
+          || !same(branchDeletedDays, remote.branchDeletedDays || {})
           || !same(debtors, remote.debtors || []) || !same(creditSales, remote.creditSales || []) || !same(payments, remote.payments || [])
-          || ledgerKeys.some(([key, field]) => !same(mergeCreditRecords(localLedger[field], remote[field] || []), remote[field] || []));
+          || ledgerKeys.some(([key, field]) => !same(mergedLedger[field], remote[field] || []));
         write(KEYS.debtors, debtors); write(KEYS.credit, creditSales); write(KEYS.payments, payments);
-        ledgerKeys.forEach(([key, field]) => write(key, mergeCreditRecords(localLedger[field], remote[field] || [])));
-        write(KEYS.products, products); write(KEYS.deleted, deletedProductIds); write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
+        ledgerKeys.forEach(([key, field]) => write(key, mergedLedger[field]));
+        write(KEYS.products, products); write(KEYS.deleted, deletedProductIds);
+        write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
+        write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
         renderAll();
         document.dispatchEvent(new CustomEvent('sl:data'));
+        document.dispatchEvent(new CustomEvent('sl:branches'));
         status('status.cloudLoaded', 'saved');
       } else {
-        needsPush = true; // first device initialises the cloud from its local records
+        needsPush = true;
       }
     } catch (e) {
       console.warn('Cloud load unavailable:', e);
@@ -267,7 +297,6 @@
     } finally { cloud.pulling = false; pulling = false; }
     if (needsPush || cloud.queued) await cloudPush();
   }
-
   /* ---------------- rendering: sales ---------------- */
   function locked() { const d = curDate(); return !canEdit() || (!!days[d]?.savedAt && ui.edit !== d); }
 
@@ -751,7 +780,7 @@
       products, days, deletedProductIds, deletedDays,
       debtors: read(KEYS.debtors, []), creditSales: read(KEYS.credit, []), payments: read(KEYS.payments, []),
       suppliers: read(KEYS.suppliers, []), purchases: read(KEYS.purchases, []), expenses: read(KEYS.expenses, []),
-      cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, [])
+      cashEntries: read(KEYS.cash, []), branches: read(KEYS.branches, []), branchDays, branchDeletedDays
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -768,7 +797,9 @@
           !Array.isArray(data.products) || !data.days || typeof data.days !== 'object' || Array.isArray(data.days) ||
           !Array.isArray(data.debtors) || !Array.isArray(data.creditSales) || !Array.isArray(data.payments) ||
           !Array.isArray(data.suppliers || []) || !Array.isArray(data.purchases || []) || !Array.isArray(data.expenses || []) ||
-          !Array.isArray(data.cashEntries || []) || !Array.isArray(data.branches || [])) {
+          !Array.isArray(data.cashEntries || []) || !Array.isArray(data.branches || []) ||
+          (data.branchDays !== undefined && (!data.branchDays || typeof data.branchDays !== 'object' || Array.isArray(data.branchDays))) ||
+          (data.branchDeletedDays !== undefined && (!data.branchDeletedDays || typeof data.branchDeletedDays !== 'object' || Array.isArray(data.branchDeletedDays)))) {
         throw new Error('This is not a supported StockLedger backup.');
       }
       const currentEpoch = read(KEYS.epoch, '');
@@ -790,6 +821,14 @@
       localStorage.setItem(KEYS.payments, JSON.stringify(mergeCreditRecords(read(KEYS.payments, []), data.payments)));
       [[KEYS.suppliers,'suppliers'],[KEYS.purchases,'purchases'],[KEYS.expenses,'expenses'],[KEYS.cash,'cashEntries'],[KEYS.branches,'branches']].forEach(([key,field]) =>
         localStorage.setItem(key, JSON.stringify(mergeCreditRecords(read(key, []), data[field] || []))));
+      if (data.branchDays) branchDays = { ...branchDays, ...data.branchDays };
+      if (data.branchDeletedDays) branchDeletedDays = { ...branchDeletedDays, ...data.branchDeletedDays };
+      branchDays[activeBranchId] = mergeDays(branchDays[activeBranchId] || {}, data.branchDays?.[activeBranchId] || days);
+      days = branchDays[activeBranchId]; deletedDays = branchDeletedDays[activeBranchId] || deletedDays;
+      localStorage.setItem(KEYS.branchDays, JSON.stringify(branchDays));
+      localStorage.setItem(KEYS.branchDeletedDays, JSON.stringify(branchDeletedDays));
+      localStorage.setItem(KEYS.days, JSON.stringify(days));
+      localStorage.setItem(KEYS.deletedDays, JSON.stringify(deletedDays));
       queueSync(); renderAll(); document.dispatchEvent(new CustomEvent('sl:data'));
       toast('Backup merged. Keep this device online until cloud sync completes.');
     } catch (e) { toast(e.message || 'Could not restore this backup.'); }
@@ -978,8 +1017,28 @@
     return true;
   }
 
+  function setActiveBranch(branchId) {
+    const next = String(branchId || '');
+    if (!next || next === activeBranchId) return true;
+    if (!guard()) return false;
+    flush();
+    branchDays[activeBranchId] = days; branchDeletedDays[activeBranchId] = deletedDays;
+    pulling = true;
+    activeBranchId = next;
+    days = branchDays[next] || {}; deletedDays = branchDeletedDays[next] || {};
+    branchDays[next] = days; branchDeletedDays[next] = deletedDays;
+    localStorage.setItem(KEYS.activeBranch, activeBranchId);
+    write(KEYS.days, days); write(KEYS.deletedDays, deletedDays);
+    write(KEYS.branchDays, branchDays); write(KEYS.branchDeletedDays, branchDeletedDays);
+    pulling = false;
+    ui.edit = null; saveUI(); renderAll();
+    document.dispatchEvent(new CustomEvent('sl:branch', { detail: activeBranchId }));
+    queueSync();
+    return true;
+  }
+
   /* ---------------- public API for the other modules ---------------- */
-  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock };
+  window.StockLedger = { KEYS, read, write, api, toast, guard, canEdit, money, esc, th, today, uid, num, fd, enhanceDates, queueSync, sync: cloudPush, account, findByCode, scan: scanCode, receiveStock, activeBranchId: () => activeBranchId, setActiveBranch };
 
   async function handlePaymentReturn() {
     const params = new URLSearchParams(location.search);
