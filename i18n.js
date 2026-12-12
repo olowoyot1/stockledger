@@ -20,7 +20,7 @@
     'login.eyebrow': 'For growing businesses', 'login.headline1': 'Know what sold.', 'login.headline2': 'Know what’s left.',
     'login.lead': 'Track daily sales, stock, credit and debtors in one calm, practical workspace.', 'login.p1': 'Daily stock control', 'login.p2': 'Simple staff access', 'login.p3': 'Clear pricing',
     'login.welcome': 'Welcome back', 'login.welcomeSub': 'Sign in to your StockLedger account', 'login.createTitle': 'Create your business', 'login.createSub': '14-day free trial, then ₦{price} per user / month. No card required.',
-    'login.business': 'Business name', 'login.user': 'Email or Username', 'login.password': 'Password', 'login.newPassword': 'Create a password (8+ characters)',
+    'login.business': 'Business name', 'login.businessType': 'Business type', 'login.chooseBusinessType': 'Choose your business type', 'login.industryHelp': 'We’ll tailor your starter product categories to your business.', 'login.user': 'Email or Username', 'login.password': 'Password', 'login.newPassword': 'Create a password (8+ characters)',
     'login.submitIn': 'Login', 'login.submitUp': 'Create account', 'login.create': 'Create new business', 'login.haveAccount': 'I already have an account',
     'login.remember': 'Remember me', 'login.forgot': 'Forgot password?', 'login.forgotHelp': 'Ask your business owner to set a new password for you.', 'login.show': 'Show password', 'login.hide': 'Hide password',
     'login.offline': 'Works offline, syncs when you’re online',

@@ -61,10 +61,22 @@
   }
 
   let signUp = false;
+  function populateBusinessTypes() {
+    const select = $('loginIndustry');
+    const catalog = window.StockLedgerBusinessTypes;
+    select.replaceChildren(new Option(t('login.chooseBusinessType'), ''));
+    for (const group of catalog.groups) {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = group.label;
+      for (const item of group.items) optgroup.append(new Option(item.label, item.id));
+      select.append(optgroup);
+    }
+  }
   function setMode(up) {
     signUp = up;
     const set = (id, key) => { const el = $(id); el.dataset.i18n = key; el.textContent = t(key); };
     $('bizRow').classList.toggle('hidden', !up);
+    $('industryRow').classList.toggle('hidden', !up);
     set('loginTitle', up ? 'login.createTitle' : 'login.welcome');
     set('loginBtn', up ? 'login.submitUp' : 'login.submitIn');
     set('modeBtn', up ? 'login.haveAccount' : 'login.create');
@@ -79,6 +91,7 @@
   }
 
   function wire() {
+    populateBusinessTypes();
     $('modeBtn').onclick = () => setMode(!signUp);
     $('togglePw').onclick = () => {
       const show = $('loginPin').type === 'password';
@@ -91,14 +104,15 @@
     $('loginForm').addEventListener('submit', async e => {
       e.preventDefault();
       const btn = $('loginBtn'), err = $('loginError');
-      const username = $('loginUser').value.trim().toLowerCase(), password = $('loginPin').value, businessName = $('loginBiz').value.trim();
+      const username = $('loginUser').value.trim().toLowerCase(), password = $('loginPin').value, businessName = $('loginBiz').value.trim(), businessType = $('loginIndustry').value;
       err.textContent = '';
+      if (signUp && !window.StockLedgerBusinessTypes.has(businessType)) { err.textContent = t('login.chooseBusinessType'); $('loginIndustry').focus(); return; }
       if (!username || !password) { err.textContent = t('err.LOGIN_INVALID'); return; }
       if (signUp && businessName.length < 2) { err.textContent = t('err.BUSINESS_NAME'); return; }
       if (signUp && password.length < 8) { err.textContent = t('err.PASSWORD_INVALID'); return; }
       btn.disabled = true; btn.textContent = t('common.wait');
       try {
-        const out = await post({ action: signUp ? 'signup' : 'login', username, password, businessName });
+        const out = await post({ action: signUp ? 'signup' : 'login', username, password, businessName, businessType });
         adopt(out, username, signUp || $('rememberMe').checked);
         location.reload();
       } catch (ex) {
@@ -113,5 +127,8 @@
     const go = () => { wire(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   });
-  document.addEventListener('sl:lang', () => { if ($('loginBtn') && !$('loginBtn').disabled) $('loginBtn').textContent = t(signUp ? 'login.submitUp' : 'login.submitIn'); });
+  document.addEventListener('sl:lang', () => {
+    if ($('loginBtn') && !$('loginBtn').disabled) $('loginBtn').textContent = t(signUp ? 'login.submitUp' : 'login.submitIn');
+    if ($('loginIndustry')) $('loginIndustry').options[0].textContent = t('login.chooseBusinessType');
+  });
 })();

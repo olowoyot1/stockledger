@@ -6,6 +6,7 @@ create table if not exists public.dc_workspaces (
   id uuid primary key default gen_random_uuid(),
   username text not null unique,            -- stored lowercase; the owner's login
   business_name text not null,
+  business_type text not null default 'general-retail',
   pin_hash text not null,                   -- salted scrypt hash of the password (column name is historical)
   plan text not null default 'trial' check (plan in ('trial','active','suspended')),
   trial_ends_at timestamptz not null default now() + interval '14 days',

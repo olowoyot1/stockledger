@@ -13,7 +13,12 @@
     suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1',
     branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', activeBranch: 'dc_active_branch_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
-  const CATS = ['Drinks', 'Snacks', 'Bread', 'Akara'];
+  const CATS = (() => {
+    try {
+      const account = JSON.parse(localStorage.getItem('dc_account') || '{}');
+      return window.StockLedgerBusinessTypes.categoriesFor(account.businessType);
+    } catch { return window.StockLedgerBusinessTypes.categoriesFor('general-retail'); }
+  })();
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024, MAX_IMPORT_ROWS = 5000, MAX_RANGE_DAYS = 1830;
 
   /* ---------------- helpers ---------------- */
@@ -1306,6 +1311,8 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     if (!SLAuth.loggedIn()) return;
     $('loginScreen').classList.add('hidden'); $('app').classList.remove('hidden');
+    const businessType = account().businessType || 'general-retail';
+    $('industrySetupHint').textContent = 'Starter categories for ' + window.StockLedgerBusinessTypes.labelFor(businessType) + ' are ready. Add your own products and opening stock to begin.';
     bind();
     menuMode = 'grid'; menuOpen = true; syncMenuView();
     document.dispatchEvent(new CustomEvent('sl:ready'));

@@ -426,6 +426,10 @@ tbody tr:hover td{background:#f6fbf8}
 .field input{width:100%;min-height:clamp(44px,6vh,52px);padding:0 46px 0 46px;border:1.5px solid var(--line-strong);border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
 .field input::placeholder{color:#55635c;opacity:1}
 .field input:focus{border-color:var(--brand-dark);box-shadow:var(--ring)}
+  .industry-field{display:grid;gap:6px;color:var(--ink);font-size:14px;font-weight:650}
+  .industry-field select{width:100%;min-height:46px;padding:10px 40px 10px 14px;border:1.5px solid var(--line-strong);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-weight:500}
+  .industry-field select:focus{border-color:var(--brand-dark);box-shadow:var(--ring);outline:0}
+  .industry-field small{font-size:13px;font-weight:400;line-height:1.45}
 .eye{position:absolute;right:6px;top:50%;width:40px;height:40px;margin-top:-20px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#4d5b54;cursor:pointer}
 .eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .eye[aria-pressed="true"]{color:var(--brand-ink)}
