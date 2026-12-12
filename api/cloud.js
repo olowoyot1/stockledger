@@ -409,6 +409,8 @@ function mergeState(remoteData, incomingData) {
 const norm = s => String(s || '').trim().toLowerCase();
 const validUsername = u => /^\S{3,100}$/.test(u) && !HAS_CONTROL.test(u);
 const validPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 128;
+  const BUSINESS_TYPES = new Set(['general-retail','grocery-provision','mini-mart','fashion-clothing','footwear','cosmetics-beauty','hair-products','phone-electronics','computer-accessories','household-goods','building-materials','auto-parts','pharmacy','bookstore-stationery','baby-products','furniture','jewelry','wholesale-trading','market-produce','hair-trading','hairdressing','services','restaurant-eatery','foodstuff-grains','bakery','snacks-small-chops','drinks-distributor','frozen-food','butcher-poultry','fish-seafood','palm-oil','catering','salon-barbing','tailoring','laundry','cosmetics-production','soap-detergent','water-refill','farming-inputs','livestock-poultry','fish-farming','block-making','manufacturing-other']);
+  const validBusinessType = value => typeof value === 'string' && BUSINESS_TYPES.has(value);
 
 function access(ws, now = Date.now(), extra = {}) {
   const trialEnds = Date.parse(ws.trial_ends_at) || 0;
@@ -421,7 +423,7 @@ function access(ws, now = Date.now(), extra = {}) {
   const end = ws.plan === 'active' ? paidUntil : trialEnds;
   const users = extra.users || 1;
   return {
-    businessName: ws.business_name, username: extra.username || ws.username || '', plan: ws.plan, canWrite, role, users,
+    businessName: ws.business_name, businessType: ws.business_type || 'general-retail', username: extra.username || ws.username || '', plan: ws.plan, canWrite, role, users,
     pricePerUser: PRICE_PER_USER, monthlyAmount: users * PRICE_PER_USER,
     endsAt: end ? new Date(end).toISOString() : null,
     daysLeft: end ? Math.max(0, Math.ceil((end - now) / 86400000)) : null
@@ -557,15 +559,17 @@ async function handler(req, res) {
     if (action === 'signup') {
       if (await rateCount('su:' + ip, 3600000, 'increment') > 10) return fail(res, 429, 'RATE_LIMITED', 'Too many attempts. Try again later.');
       const businessName = text(String(body.businessName || '').trim(), 80);
+      const businessType = body.businessType === undefined ? 'general-retail' : body.businessType;
       const username = norm(body.username), password = String(body.password || '');
       if (businessName.length < 2) return fail(res, 400, 'BUSINESS_NAME', 'Enter your business name (2–80 characters).');
+      if (!validBusinessType(businessType)) return fail(res, 400, 'BUSINESS_TYPE', 'Choose a valid business type.');
       if (!validUsername(username)) return fail(res, 400, 'USERNAME_INVALID', 'Login must be 3–100 characters with no spaces.');
       if (!validPassword(password)) return fail(res, 400, 'PASSWORD_INVALID', 'Password must be 8–128 characters.');
       if (password.toLowerCase() === username) return fail(res, 400, 'PASSWORD_INVALID', 'Password must differ from your login.');
       try {
         if (await usernameTaken(username)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already registered. Sign in instead.');
         const pin_hash = await hashPin(password);
-        const made = await sb(WS, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ username, business_name: businessName, pin_hash }) });
+        const made = await sb(WS, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ username, business_name: businessName, business_type: businessType, pin_hash }) });
         const ws = made[0];
         return send(res, 200, { ok: true, workspaceId: ws.id, token: issueToken(ws, null, pin_hash), account: access(ws, Date.now(), { username }) });
       } catch (e) {

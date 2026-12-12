@@ -23,7 +23,7 @@ async function call(body, token) {
   await handler(req, res);
   return out;
 }
-const signup = (u = 'owner@shop.ng', p = 'correct-horse', b = 'Mama Put') => call({ action: 'signup', username: u, password: p, businessName: b });
+const signup = (u = 'owner@shop.ng', p = 'correct-horse', b = 'Mama Put', businessType = 'general-retail') => call({ action: 'signup', username: u, password: p, businessName: b, businessType });
 const day = (date, rows = [], updatedAt = '2026-10-01T10:00:00Z') => ({ date, savedAt: updatedAt, updatedAt, rows });
 
 /* ---------------- passwords ---------------- */
@@ -289,12 +289,21 @@ test('signup returns a token, never stores a plaintext password, rejects bad inp
   assert.equal(r.status, 200);
   assert.ok(r.body.token && r.body.workspaceId);
   assert.equal(r.body.account.plan, 'trial');
+  assert.equal(r.body.account.businessType, 'general-retail');
+  assert.equal(db.tables.dc_workspaces[0].business_type, 'general-retail');
   assert.ok(db.tables.dc_workspaces[0].pin_hash.startsWith('scrypt:'));
   assert.ok(!JSON.stringify(db.tables).includes('correct-horse'));
   assert.equal((await signup('owner@shop.ng', 'another-pass')).body.code, 'USERNAME_TAKEN');
   assert.equal((await signup('x y', 'correct-horse')).body.code, 'USERNAME_INVALID');
   assert.equal((await signup('new@shop.ng', 'short')).body.code, 'PASSWORD_INVALID');
   assert.equal((await signup('new@shop.ng', 'correct-horse', 'A')).body.code, 'BUSINESS_NAME');
+  assert.equal((await signup('salon@shop.ng', 'correct-horse', 'Salon', 'not-a-business')).body.code, 'BUSINESS_TYPE');
+  const salon = await signup('salon@shop.ng', 'correct-horse', 'Salon', 'salon-barbing');
+  assert.equal(salon.body.account.businessType, 'salon-barbing');
+  assert.equal(db.tables.dc_workspaces[1].business_type, 'salon-barbing');
+  const hairTrading = await signup('hair@shop.ng', 'correct-horse', 'Hair Trading', 'hair-trading');
+  assert.equal(hairTrading.body.account.businessType, 'hair-trading');
+  assert.equal(db.tables.dc_workspaces[2].business_type, 'hair-trading');
 });
 
 test('login: success, failure, lockout, and no user enumeration', async () => {

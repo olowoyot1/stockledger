@@ -13,7 +13,12 @@
     suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1',
     branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', activeBranch: 'dc_active_branch_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
-  const CATS = ['Drinks', 'Snacks', 'Bread', 'Akara'];
+  const CATS = (() => {
+    try {
+      const account = JSON.parse(localStorage.getItem('dc_account') || '{}');
+      return window.StockLedgerBusinessTypes.categoriesFor(account.businessType);
+    } catch { return window.StockLedgerBusinessTypes.categoriesFor('general-retail'); }
+  })();
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024, MAX_IMPORT_ROWS = 5000, MAX_RANGE_DAYS = 1830;
 
   /* ---------------- helpers ---------------- */
@@ -702,12 +707,38 @@
 
   function renderAll() { showAccount(); sales(); prod(); reports(); analytics(); }
 
+  let menuMode = 'grid', menuOpen = true;
+  function syncMenuView() {
+    const launcherOpen = menuMode === 'grid' && menuOpen;
+    const workspace = $('workspace');
+    workspace.classList.toggle('grid-mode', menuMode === 'grid');
+    workspace.classList.toggle('list-mode', menuMode === 'list');
+    workspace.classList.toggle('menu-open', launcherOpen);
+    document.querySelectorAll('.menu-mode-btn').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.menuMode === menuMode)));
+    $('menuOpenBtn').setAttribute('aria-expanded', String(launcherOpen));
+    $('topbar').inert = launcherOpen;
+    $('readOnlyBanner').inert = launcherOpen;
+    $('main').inert = launcherOpen;
+  }
+  function setMenuMode(mode) {
+    menuMode = mode === 'list' ? 'list' : 'grid';
+    menuOpen = menuMode === 'grid';
+    syncMenuView();
+    if (menuOpen) $('mainNav').querySelector('.nav-btn:not(.hidden)')?.focus({ preventScroll: true });
+  }
+  function openMainMenu() {
+    menuMode = 'grid'; menuOpen = true; syncMenuView();
+    $('mainNav').querySelector('.nav-btn:not(.hidden)')?.focus({ preventScroll: true });
+  }
+
   function tab(n) {
     if (!$(n)) n = 'sales';
-    flush(); ui.tab = n; saveUI();
+    const returnFocus = menuMode === 'grid' && menuOpen;
+    flush(); ui.tab = n; saveUI(); menuOpen = false; syncMenuView();
     document.querySelectorAll('.nav-btn').forEach(x => { const on = x.dataset.tab === n; x.classList.toggle('active', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     document.querySelectorAll('.tab-section').forEach(x => x.classList.toggle('active', x.id === n));
     if (n === 'sales') sales(); if (n === 'products') prod(); if (n === 'reports') reports(); if (n === 'analytics') analytics(); if (n === 'companies') { loadCompanies(); loadAuditLogs(); }
+    if (returnFocus) $('main').focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent('sl:tab', { detail: n }));
   }
 
@@ -903,6 +934,8 @@
       renderAll();
     });
     document.addEventListener('click', e => {
+      const mode = e.target.closest?.('.menu-mode-btn'); if (mode) { setMenuMode(mode.dataset.menuMode); return; }
+      if (e.target.closest?.('#menuOpenBtn')) { openMainMenu(); return; }
       const b = e.target.closest?.('.nav-btn'); if (b) { e.preventDefault(); tab(b.dataset.tab); return; }
       const o = e.target.closest?.('.open'); if (o) { e.preventDefault(); flush(); $('businessDate').value = o.dataset.date; ui.date = o.dataset.date; ui.edit = o.dataset.date; saveUI(); tab('sales'); return; }
       const m = e.target.closest?.('.move'); if (m) { e.preventDefault(); openMove(m.dataset.date); return; }
@@ -1278,7 +1311,10 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     if (!SLAuth.loggedIn()) return;
     $('loginScreen').classList.add('hidden'); $('app').classList.remove('hidden');
+    const businessType = account().businessType || 'general-retail';
+    $('industrySetupHint').textContent = 'Starter categories for ' + window.StockLedgerBusinessTypes.labelFor(businessType) + ' are ready. Add your own products and opening stock to begin.';
     bind();
+    menuMode = 'grid'; menuOpen = true; syncMenuView();
     document.dispatchEvent(new CustomEvent('sl:ready'));
     handlePaymentReturn();
   }
