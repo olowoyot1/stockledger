@@ -1,11 +1,11 @@
 :root{
-  --brand:#00b876;--brand-dark:#008f5b;--brand-ink:#006b44;--brand-soft:#e6f8f1;
-  --ink:#10201a;--muted:#5b6b64;--subtle:#7f8d87;
-  --bg:#f2f6f4;--card:#ffffff;--line:#e4ece8;--line-strong:#cfdad5;
-  --green:#00a468;--red:#d92d20;--red-soft:#fef3f2;
+  --brand:#005841;--brand-dark:#004633;--brand-ink:#003b2d;--brand-soft:#e5f2ed;
+  --ink:#111713;--muted:#58635d;--subtle:#7e8983;
+  --bg:#f3f6f4;--card:#ffffff;--line:#e1e8e4;--line-strong:#cbd6d0;
+  --green:#006f4d;--red:#d92d20;--red-soft:#fef3f2;--accent:#f8db00;
   --radius:16px;--radius-sm:12px;
-  --shadow:0 2px 10px rgb(16 32 26 / .06);
-  --ring:0 0 0 3px rgb(0 184 118 / .28);
+  --shadow:0 2px 10px rgb(17 23 19 / .07);
+  --ring:0 0 0 3px rgb(248 219 0 / .48);
   --dark:var(--ink)
 }
 *{box-sizing:border-box}
@@ -45,7 +45,7 @@ input[type=file]{padding:7px;margin-bottom:12px}
 /* App shell */
 .topbar{background:var(--ink);color:var(--card);padding:14px max(20px,calc((100% - 1400px)/2));display:flex;justify-content:space-between;align-items:center;gap:16px}
 .brand{font-size:20px;font-weight:800;letter-spacing:-.01em}
-.brand span{color:var(--brand)}
+.brand span{color:var(--accent)}
 .subtitle{font-size:13px;color:rgb(255 255 255 / .8)}
 .top-actions{display:flex;align-items:center;gap:12px}
 .top-actions .btn{background:transparent;color:var(--card);border-color:rgb(255 255 255 / .35)}
@@ -254,7 +254,7 @@ input:focus,select:focus{background:#fff}
 .brand-mark{background:var(--brand);border-radius:16px;box-shadow:0 6px 16px rgb(0 184 118 / .35)}
 
 /* Header */
-.topbar{background:linear-gradient(135deg,#00c985,#00a468);border-radius:0 0 28px 28px;padding:18px max(20px,calc((100% - 1400px)/2)) 64px;box-shadow:0 8px 24px rgb(0 164 104 / .25)}
+.topbar{background:linear-gradient(135deg,#005841,#007557);border-radius:0 0 28px 28px;padding:18px max(20px,calc((100% - 1400px)/2)) 64px;box-shadow:0 8px 24px rgb(0 88 65 / .22)}
 .brand{font-size:21px}
 .subtitle{color:rgb(255 255 255 / .85)}
 .user-pill{background:rgb(255 255 255 / .18);padding:5px 12px;border-radius:999px;color:#fff;font-weight:600}
@@ -281,7 +281,7 @@ input:focus,select:focus{background:#fff}
 .metric strong{font-size:24px}
 /* balance-card hero: the first metric on each overview */
 .cards{grid-template-columns:repeat(3,1fr)}
-.cards .metric:first-child{grid-column:1/-1;background:linear-gradient(135deg,#00c985 0%,#00a468 60%,#007a50 100%);border:0;color:#fff;padding:20px 22px;box-shadow:0 10px 24px rgb(0 164 104 / .3)}
+.cards .metric:first-child{grid-column:1/-1;background:linear-gradient(135deg,#005841 0%,#006f52 65%,#003b2d 100%);border:0;color:#fff;padding:20px 22px;box-shadow:0 10px 24px rgb(0 88 65 / .24)}
 .cards .metric:first-child span{color:rgb(255 255 255 / .85);font-weight:600}
 .cards .metric:first-child strong{font-size:34px}
 .cards .metric:first-child::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgb(255 255 255 / .12)}
@@ -290,7 +290,7 @@ input:focus,select:focus{background:#fff}
 .table-panel{border-radius:var(--radius)}
 th{background:#f3f9f6;color:var(--brand-ink)}
 tbody tr:hover td{background:#f6fbf8}
-.bar{background:linear-gradient(180deg,#00c985,#00a468);border-radius:8px 8px 0 0}
+.bar{background:linear-gradient(180deg,#f8db00,#c9ad00);border-radius:8px 8px 0 0}
 .bar-wrap:hover .bar{background:var(--brand-ink)}
 .badge{background:var(--brand-soft);color:var(--brand-ink)}
 .save-status::before{background:var(--brand)}
@@ -390,9 +390,9 @@ tbody tr:hover td{background:#f6fbf8}
 @media(max-width:760px){.market-sale{min-width:240px}.market-sale input,.market-sale select{min-height:40px}}
 
 /* ---------- Login screen ---------- */
-.login-screen{--lg-yellow:#f8db00;--lg-deep:#064a2a;position:relative;isolation:isolate;min-height:100svh;overflow-x:hidden;overflow-y:auto;color:#fff;
+.login-screen{--lg-yellow:#f8db00;--lg-deep:#003b2d;position:relative;isolation:isolate;min-height:100svh;overflow-x:hidden;overflow-y:auto;color:#fff;
   display:flex;align-items:center;padding:clamp(20px,3.5vw,56px);
-  background:radial-gradient(120% 90% at 0% 0%,#0b9a4f 0%,transparent 55%),linear-gradient(135deg,#01763b 0%,#04883f 50%,#0a9a4b 100%)}
+  background:radial-gradient(120% 90% at 0% 0%,#007557 0%,transparent 55%),linear-gradient(135deg,#003b2d 0%,#005841 50%,#007557 100%)}
 .login-visual{position:absolute;z-index:-1;right:0;bottom:0;width:min(calc(100svh * 1.182),calc(100vw - 560px));aspect-ratio:1112/941;
   background:url(/login-hero.webp) right bottom/100% auto no-repeat;pointer-events:none;
   -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%);mask-image:linear-gradient(to bottom,transparent 0,#000 14%)}
