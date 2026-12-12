@@ -7,6 +7,8 @@ create table if not exists public.dc_workspaces (
   username text not null unique,            -- stored lowercase; the owner's login
   business_name text not null,
   business_type text not null default 'general-retail',
+  brand_color text not null default '#005841',
+  brand_logo_data_url text,
   pin_hash text not null,                   -- salted scrypt hash of the password (column name is historical)
   plan text not null default 'trial' check (plan in ('trial','active','suspended')),
   trial_ends_at timestamptz not null default now() + interval '14 days',
@@ -15,6 +17,10 @@ create table if not exists public.dc_workspaces (
   created_at timestamptz not null default now(),
   constraint dc_workspaces_username_len check (char_length(username) between 3 and 100)
 );
+
+-- Upgrade existing installations without overwriting saved branding.
+alter table public.dc_workspaces add column if not exists brand_color text not null default '#005841';
+alter table public.dc_workspaces add column if not exists brand_logo_data_url text;
 
 -- Upgrading an older installation:
 -- alter table public.dc_workspaces add column if not exists role text not null default 'owner' check (role in ('owner', 'superadmin'));
