@@ -68,6 +68,22 @@
       ['telecom-services', 'Telecom / phone services', ['Airtime', 'Data', 'Device accessories', 'Service charges']],
       ['electrical-services', 'Electrical / solar services', ['Installations', 'Repairs', 'Electrical materials', 'Solar equipment']],
       ['plumbing-services', 'Plumbing services', ['Repairs', 'Installations', 'Pipes & fittings', 'Labour']],
+      ['car-wash', 'Car wash / detailing', ['Wash services', 'Interior detailing', 'Polishing', 'Car-care supplies']],
+      ['phone-repair', 'Phone / electronics repairs', ['Phone repairs', 'Computer repairs', 'Parts & accessories', 'Service labour']],
+      ['refrigeration-repair', 'Refrigeration / appliance repair', ['Fridge & freezer repairs', 'Appliance repairs', 'Spare parts', 'Service labour']],
+      ['generator-repair', 'Generator / small engine repair', ['Generator repairs', 'Servicing', 'Spare parts', 'Lubricants']],
+      ['welding-fabrication', 'Welding / metal fabrication', ['Fabrication jobs', 'Welding services', 'Metal materials', 'Fittings']],
+      ['carpentry-joinery', 'Carpentry / furniture making', ['Custom furniture', 'Repairs', 'Timber & materials', 'Fittings']],
+      ['painting-decorating', 'Painting / decoration', ['Painting jobs', 'Decorating services', 'Paint & supplies', 'Labour']],
+      ['construction-contractor', 'Construction / building contractor', ['Construction projects', 'Labour', 'Building materials', 'Equipment hire']],
+      ['generator-fuel', 'Fuel / gas retail', ['Petrol & diesel', 'Cooking gas', 'Lubricants', 'Accessories']],
+      ['dispatch-rider', 'Dispatch / courier services', ['Deliveries', 'Parcel collection', 'Logistics fees', 'Fuel & consumables']],
+      ['driving-school', 'Driving school', ['Driving lessons', 'Test preparation', 'Registration services', 'Learning materials']],
+      ['daycare', 'Daycare / crèche', ['Childcare', 'Meals & snacks', 'Learning materials', 'Care supplies']],
+      ['event-planning', 'Event planning / decoration', ['Event planning', 'Decor & rentals', 'Coordination', 'Event supplies']],
+      ['makeup-artist', 'Makeup artist / bridal services', ['Makeup sessions', 'Bridal packages', 'Beauty products', 'Travel fees']],
+      ['fashion-accessories-making', 'Fashion accessories / crafts', ['Handmade accessories', 'Custom orders', 'Materials', 'Repairs']],
+      ['waste-recycling', 'Waste collection / recycling', ['Collection services', 'Recyclables', 'Sorting services', 'Equipment & supplies']],
       ['other-local-business', 'Other local business', ['Products', 'Services', 'Materials', 'Other']]
     ]}
   ];
