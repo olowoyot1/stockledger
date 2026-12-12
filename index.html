@@ -74,19 +74,28 @@
 </div>
 
 <div id="app" class="app hidden">
-  <header class="topbar">
+  <header id="topbar" class="topbar">
     <div class="brand-row"><img class="brand-logo" src="/logo.png" alt="" width="44" height="44"><div><div class="brand" id="brandName" data-i18n="app.brand">My Business</div><div class="subtitle" data-i18n="app.subtitle">Sales &amp; Stock Control</div></div></div>
     <div class="top-actions">
       <label class="lang-picker"><span class="sr-only" data-i18n="lang.label">Language</span><select data-lang-select aria-label="Language" data-i18n-aria="lang.label"></select></label>
       <label class="branch-picker"><span class="sr-only">Active branch</span><select id="activeBranchSelect" aria-label="Active branch"></select></label>
       <span id="userDisplay" class="user-pill"></span>
+      <button id="menuOpenBtn" class="btn btn-light" type="button" aria-label="Main menu" data-i18n-aria="menu.open" aria-controls="mainNav" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-i18n="menu.open">Main menu</span></button>
       <button id="logoutBtn" class="btn btn-light" type="button" data-i18n="common.logout">Logout</button>
     </div>
   </header>
   <div id="readOnlyBanner" class="readonly-banner hidden" role="status" data-i18n="acct.banner">Your trial or subscription has ended.</div>
-  <nav class="nav" aria-label="Main" data-i18n-aria="nav.aria">
+  <div id="workspace" class="workspace grid-mode menu-open">
+  <nav id="mainNav" class="nav" aria-label="Main" data-i18n-aria="nav.aria">
+    <div class="menu-header">
+      <div class="menu-copy"><p class="menu-kicker">StockLedger</p><h1 data-i18n="menu.title">Choose a workspace</h1><p data-i18n="menu.help">Open a tool to continue managing your business.</p></div>
+      <div class="menu-view-switch" role="group" aria-label="Menu layout" data-i18n-aria="menu.layout">
+        <button class="menu-mode-btn" type="button" data-menu-mode="grid" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span data-i18n="menu.grid">Grid</span></button>
+        <button class="menu-mode-btn" type="button" data-menu-mode="list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span data-i18n="menu.list">List</span></button>
+      </div>
+    </div>
     <button class="nav-btn active" data-tab="sales" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span data-i18n="nav.sales">Daily Sales</span></button>
-    <button class="nav-btn" data-tab="pos" type="button"><span>POS</span></button>
+    <button class="nav-btn" data-tab="pos" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h3"/></svg><span>POS</span></button>
     <button class="nav-btn" data-tab="products" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span data-i18n="nav.products">Products</span></button>
     <button class="nav-btn" data-tab="reports" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span data-i18n="nav.reports">Reports</span></button>
     <button class="nav-btn" data-tab="analytics" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-i18n="nav.analytics">Analytics</span></button>
@@ -474,6 +483,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <dialog id="moveDialog" class="dialog" aria-labelledby="moveTitle">
     <form id="moveForm" method="dialog">

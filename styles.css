@@ -316,6 +316,69 @@ tbody tr:hover td{background:#f6fbf8}
 .search-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .search-tools .search{flex:1 1 180px}
 
+/* Full-screen module launcher and compact vertical menu mode */
+#app .top-actions #menuOpenBtn{display:inline-flex;align-items:center;gap:8px}
+#menuOpenBtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.workspace{display:flex;align-items:flex-start;gap:20px;max-width:1440px;margin:0 auto;padding:0 20px 32px}
+.workspace .nav{position:sticky;top:16px;flex:0 0 224px;width:224px;max-width:none;margin:0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgb(16 32 26 / .06);display:flex;flex-direction:column;gap:6px;overflow:visible}
+.menu-header{display:flex;flex-direction:column;gap:18px;padding:8px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.menu-copy .menu-kicker{margin:0 0 8px;color:var(--brand-ink);font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.menu-copy h1{margin:0;font-size:22px;line-height:1.2}
+.menu-copy>p:last-child{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
+.menu-view-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--bg);border-radius:12px}
+.menu-mode-btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:6px 10px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.menu-mode-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.menu-mode-btn[aria-pressed="true"]{background:var(--card);color:var(--brand-ink);box-shadow:0 1px 4px rgb(16 32 26 / .12)}
+.workspace .nav .nav-btn{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:46px;padding:10px 12px;border:0;border-radius:11px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:650;text-align:left;cursor:pointer}
+.workspace .nav .nav-btn:hover{background:var(--bg);color:var(--ink)}
+.workspace .nav .nav-btn.active{background:var(--brand-soft);color:var(--brand-ink)}
+.workspace .nav .nav-btn svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.workspace>.container{flex:1;min-width:0;max-width:none;margin:0;padding:20px 0 40px}
+.workspace.list-mode{min-height:calc(100dvh - 90px)}
+.workspace.grid-mode.menu-open{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:stretch;gap:0;max-width:none;margin:0;padding:clamp(18px,4vw,52px);overflow-y:auto;background:var(--bg)}
+.workspace.grid-mode.menu-open .nav{position:static;flex:none;width:100%;max-width:1120px;margin:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;overflow:visible}
+.workspace.grid-mode.menu-open .menu-header{grid-column:1/-1;display:flex;flex-direction:row;align-items:flex-end;justify-content:space-between;gap:24px;padding:0 0 20px;margin:0 0 8px;border-bottom:1px solid var(--line)}
+.workspace.grid-mode.menu-open .menu-copy h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.04em}
+.workspace.grid-mode.menu-open .menu-copy>p:last-child{max-width:38ch}
+.workspace.grid-mode.menu-open .menu-view-switch{min-width:164px}
+.workspace.grid-mode.menu-open .nav-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:24px;min-height:132px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font-size:16px;font-weight:750;box-shadow:0 4px 14px rgb(16 32 26 / .04);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.workspace.grid-mode.menu-open .nav-btn:hover{transform:translateY(-2px);border-color:var(--brand);box-shadow:0 12px 22px rgb(16 32 26 / .09)}
+.workspace.grid-mode.menu-open .nav-btn.active{background:var(--brand-soft);color:var(--brand-ink)}
+.workspace.grid-mode.menu-open .nav-btn svg{width:25px;height:25px;color:var(--brand-ink)}
+.workspace.grid-mode.menu-open .container{display:none}
+.workspace.grid-mode:not(.menu-open)>.nav{display:none}
+.workspace.grid-mode:not(.menu-open){display:block;padding-top:0}
+@media(max-width:760px){
+  #app .topbar{flex-direction:column;align-items:stretch;gap:12px;padding:14px 14px 16px;border-radius:0 0 20px 20px}
+  #app .top-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0}
+  #app .top-actions .lang-picker,#app .top-actions .branch-picker{flex:1 1 110px;min-width:0}
+  #app .top-actions .lang-picker select,#app .top-actions .branch-picker select{width:100%;max-width:100%}
+  #app .top-actions #menuOpenBtn{min-width:42px;justify-content:center;padding-inline:10px}
+  #app .top-actions #menuOpenBtn span{display:none}
+  .workspace{display:flex;flex-direction:column;gap:0;padding:0 14px 28px}
+  .workspace .nav{position:static;flex:0 0 auto;width:100%;margin:0;padding:12px;border-radius:0 0 16px 16px;box-shadow:0 4px 14px rgb(16 32 26 / .05)}
+  .workspace .menu-header{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 12px}
+  .menu-copy h1{font-size:18px}
+  .menu-copy>p:last-child{font-size:12px}
+  .menu-view-switch{flex:0 0 auto}
+  .workspace>.container{padding:18px 0 32px}
+  .workspace.list-mode .nav{display:flex;max-height:none;overflow:visible}
+  .workspace.list-mode .nav .nav-btn{flex-direction:row;justify-content:flex-start;text-align:left}
+  .workspace.grid-mode.menu-open{inset:0;padding:20px 16px max(20px,env(safe-area-inset-bottom));}
+  .workspace.grid-mode.menu-open .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:none;margin:0}
+  .workspace.grid-mode.menu-open .menu-header{align-items:flex-start;gap:12px;padding-bottom:14px}
+  .workspace.grid-mode.menu-open .menu-copy h1{font-size:clamp(26px,8vw,34px)}
+  .workspace.grid-mode.menu-open .menu-copy>p:last-child{font-size:13px}
+  .workspace.grid-mode.menu-open .menu-view-switch{min-width:130px;grid-template-columns:1fr;gap:2px}
+  .workspace.grid-mode.menu-open .menu-mode-btn{min-height:34px}
+  .workspace.grid-mode.menu-open .nav-btn{min-height:86px;padding:13px;gap:14px;border-radius:13px;font-size:14px}
+}
+@media(max-width:390px){
+  .workspace.grid-mode.menu-open{padding-inline:12px}
+  .workspace.grid-mode.menu-open .menu-header{flex-direction:column;align-items:stretch}
+  .workspace.grid-mode.menu-open .menu-view-switch{grid-template-columns:1fr 1fr;min-width:0;width:max-content}
+}
+
 
 /* Nigerian market sales controls */
 .market-sale{display:flex;flex-wrap:wrap;gap:5px;min-width:220px}
