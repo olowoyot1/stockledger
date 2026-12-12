@@ -301,6 +301,9 @@ test('signup returns a token, never stores a plaintext password, rejects bad inp
   const salon = await signup('salon@shop.ng', 'correct-horse', 'Salon', 'salon-barbing');
   assert.equal(salon.body.account.businessType, 'salon-barbing');
   assert.equal(db.tables.dc_workspaces[1].business_type, 'salon-barbing');
+  const hairTrading = await signup('hair@shop.ng', 'correct-horse', 'Hair Trading', 'hair-trading');
+  assert.equal(hairTrading.body.account.businessType, 'hair-trading');
+  assert.equal(db.tables.dc_workspaces[2].business_type, 'hair-trading');
 });
 
 test('login: success, failure, lockout, and no user enumeration', async () => {

@@ -11,7 +11,8 @@
       ['footwear', 'Shoes / footwear', ['Men’s shoes', 'Women’s shoes', 'Children’s shoes', 'Care & accessories']],
       ['cosmetics-beauty', 'Cosmetics / beauty products', ['Skincare', 'Makeup', 'Fragrance', 'Beauty accessories']],
       ['hair-products', 'Hair products / wig sales', ['Wigs & extensions', 'Hair care', 'Braiding hair', 'Accessories']],
-      ['phone-electronics', 'Phones / electronics', ['Mobile phones', 'Chargers & cables', 'Audio', 'Accessories']],
+      ['hair-trading', 'Hair trading / wigs & extensions', ['Wigs & extensions', 'Weaves & closures', 'Braiding hair', 'Hair care & accessories']],
+      ['phone-electronics',  'Phones / electronics', ['Mobile phones', 'Chargers & cables', 'Audio', 'Accessories']],
       ['computer-accessories', 'Computers / accessories', ['Computers', 'Storage & memory', 'Cables & power', 'Accessories']],
       ['household-goods', 'Household goods', ['Kitchenware', 'Cleaning supplies', 'Bedding', 'Home accessories']],
       ['building-materials', 'Building materials / hardware', ['Cement & blocks', 'Plumbing', 'Electrical', 'Tools & fittings']],
@@ -37,7 +38,9 @@
       ['catering', 'Catering / food supply', ['Meal packages', 'Drinks', 'Ingredients', 'Disposables']]
     ]},
     { group: 'Services & production', items: [
-      ['salon-barbing', 'Hair salon / barbing salon', ['Haircuts', 'Braiding & styling', 'Treatments', 'Hair products']],
+      ['hairdressing', 'Hairdressing / hair salon', ['Haircuts', 'Braiding & styling', 'Treatments', 'Hair products']],
+      ['salon-barbing', 'Barbing salon', ['Haircuts', 'Beard care', 'Treatments', 'Hair products']],
+      ['services', 'Services / repairs', ['Service jobs', 'Repairs', 'Spare parts & materials', 'Other services']],
       ['tailoring', 'Tailoring / fashion design', ['Custom clothing', 'Alterations', 'Uniforms', 'Materials']],
       ['laundry', 'Laundry / dry cleaning', ['Washing', 'Ironing', 'Dry cleaning', 'Laundry supplies']],
       ['cosmetics-production', 'Cosmetics / skincare production', ['Skincare', 'Hair care', 'Body care', 'Packaging']],
