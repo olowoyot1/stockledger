@@ -11,7 +11,7 @@
   const KEYS = { products: 'dc_products_v3', days: 'dc_days_v3', deleted: 'dc_deleted_products_v1', deletedDays: 'dc_deleted_days_v1', epoch: 'dc_reset_epoch_v1',
     debtors: 'dc_debtors_v1', credit: 'dc_credit_sales_v1', payments: 'dc_debtor_payments_v1',
     suppliers: 'sl_suppliers_v1', purchases: 'sl_purchases_v1', expenses: 'sl_expenses_v1', cash: 'sl_cash_entries_v1', branches: 'sl_branches_v1',
-    branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', activeBranch: 'dc_active_branch_v1', account: 'dc_account' };
+    branchDays: 'sl_branch_days_v1', branchDeletedDays: 'sl_branch_deleted_days_v1', batches: 'sl_batches_v1', posSales: 'sl_pos_sales_v1', activeBranch: 'dc_active_branch_v1', account: 'dc_account' };
   const UI_KEY = 'dc_ui_state_v1';
   const CATS = (() => {
     try {
