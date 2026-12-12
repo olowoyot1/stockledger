@@ -55,7 +55,7 @@
     'dlg.cloneHelp': 'Copy all entries from {date} to a new date. The original stays unchanged.', 'dlg.newDate': 'New date',
     'dlg.move': 'Move Report', 'dlg.clone': 'Clone Report',
 
-    'products.title': 'Products', 'products.help': 'Manage products, prices and opening stock.', 'products.add': '+ Add Product',
+    'products.title': 'Products', 'products.help': 'Manage products, prices and opening stock.', 'products.add': '+ Add Product', 'products.addStarters': 'Add industry starter items', 'products.industryHint': 'Suggestions for {business} are ready. Starter items begin with zero prices and stock; review them before selling.', 'products.startersExist': 'These starter items are already in your register.', 'products.startersAdded': 'Added {count} starter items. Set prices and opening stock before selling.',
     'products.confirmRemove': 'Remove this product?', 'products.removed': 'Product removed', 'products.added': 'Product added', 'products.updated': 'Product updated',
     'products.nameRequired': 'Product name cannot be empty', 'products.duplicate': 'A product named “{name}” already exists',
     'products.priceUpdated': 'Price updated. Past reports keep their original prices.', 'products.priceSynced': 'Unit price updated on Products too',
@@ -167,7 +167,7 @@
     'dlg.cloneHelp': 'Detuo ihe niile site na {date} gaa ụbọchị ọhụrụ. Nke mbụ agaghị agbanwe.', 'dlg.newDate': 'Ụbọchị ọhụrụ',
     'dlg.move': 'Dugharịa Akụkọ', 'dlg.clone': 'Detuo Akụkọ',
 
-    'products.title': 'Ngwaahịa', 'products.help': 'Jikwaa ngwaahịa, ọnụ ahịa na ngwongwo mmalite.', 'products.add': '+ Tinye Ngwaahịa',
+    'products.title': 'Ngwaahịa', 'products.help': 'Jikwaa ngwaahịa, ọnụ ahịa na ngwongwo mmalite.', 'products.add': '+ Tinye Ngwaahịa', 'products.addStarters': 'Tinye ihe mmalite azụmahịa', 'products.industryHint': 'Atụmatụ maka {business} dị njikere. Ngwaahịa mmalite nwere ọnụ ahịa na ngwongwo efu; lelee ha tupu ire ere.', 'products.startersExist': 'Ngwaahịa mmalite ndị a adịlarị na ndekọ gị.', 'products.startersAdded': 'Etinyela ngwaahịa mmalite {count}. Tọọ ọnụ ahịa na ngwongwo tupu ire ere.',
     'products.confirmRemove': 'Wepụ ngwaahịa a?', 'products.removed': 'Ewepụla ngwaahịa', 'products.added': 'Etinyela ngwaahịa', 'products.updated': 'Emelitela ngwaahịa',
     'products.nameRequired': 'Aha ngwaahịa enweghị ike ịbụ ihe efu', 'products.duplicate': 'Ngwaahịa aha ya bụ “{name}” adịlarị',
     'products.priceUpdated': 'Emelitela ọnụ ahịa. Akụkọ gara aga ga-ejigide ọnụ ahịa mbụ ha.', 'products.priceSynced': 'Emelitekwara ọnụ ahịa na ibe Ngwaahịa',
@@ -279,7 +279,7 @@
     'dlg.cloneHelp': 'Ṣe ẹ̀dà gbogbo àkọsílẹ̀ láti {date} sí ọjọ́ tuntun. Ti àkọ́kọ́ kò ní yí padà.', 'dlg.newDate': 'Ọjọ́ tuntun',
     'dlg.move': 'Gbé Ìròyìn Lọ', 'dlg.clone': 'Ṣe Ẹ̀dà Ìròyìn',
 
-    'products.title': 'Àwọn Ọjà', 'products.help': 'Ṣàkóso àwọn ọjà, owó àti ọjà ìbẹ̀rẹ̀.', 'products.add': '+ Fi Ọjà Kún',
+    'products.title': 'Àwọn Ọjà', 'products.help': 'Ṣàkóso àwọn ọjà, owó àti ọjà ìbẹ̀rẹ̀.', 'products.add': '+ Fi Ọjà Kún', 'products.addStarters': 'Fi àwọn ohun ìbẹ̀rẹ̀ iṣẹ́ kún', 'products.industryHint': 'Àwọn àbá fún {business} ti ṣetán. Owó àti ọjà ìbẹ̀rẹ̀ jẹ́ òdo; ṣàyẹ̀wò wọn kí o tó tà.', 'products.startersExist': 'Àwọn ohun ìbẹ̀rẹ̀ wọ̀nyí ti wà nínú àkọsílẹ̀ rẹ.', 'products.startersAdded': 'A ti fi ohun ìbẹ̀rẹ̀ {count} kún. Ṣètò owó àti ọjà ìbẹ̀rẹ̀ kí o tó tà.',
     'products.confirmRemove': 'Yọ ọjà yìí kúrò?', 'products.removed': 'A ti yọ ọjà kúrò', 'products.added': 'A ti fi ọjà kún', 'products.updated': 'A ti ṣe ọjà dọ́gba',
     'products.nameRequired': 'Orúkọ ọjà kò gbọdọ̀ ṣófo', 'products.duplicate': 'Ọjà tí orúkọ rẹ̀ jẹ́ “{name}” ti wà',
     'products.priceUpdated': 'A ti ṣe owó dọ́gba. Àwọn ìròyìn àtijọ́ yóò pa owó wọn àkọ́kọ́ mọ́.', 'products.priceSynced': 'A ti ṣe owó dọ́gba lórí ojú-ìwé Ọjà náà pẹ̀lú',
@@ -391,7 +391,7 @@
     'dlg.cloneHelp': 'Kwafi duk shigarwa daga {date} zuwa sabuwar rana. Na asali ba zai canja ba.', 'dlg.newDate': 'Sabuwar rana',
     'dlg.move': 'Mayar da Rahoto', 'dlg.clone': 'Kwafi Rahoto',
 
-    'products.title': 'Kayayyaki', 'products.help': 'Sarrafa kayayyaki, farashi da kayan farko.', 'products.add': '+ Ƙara Kaya',
+    'products.title': 'Kayayyaki', 'products.help': 'Sarrafa kayayyaki, farashi da kayan farko.', 'products.add': '+ Ƙara Kaya', 'products.addStarters': 'Ƙara kayayyakin farawa na sana’a', 'products.industryHint': 'Shawarwari ga {business} sun shirya. Farashi da hannun jari na kayan farawa sifili ne; duba su kafin sayarwa.', 'products.startersExist': 'Waɗannan kayayyakin farawa suna cikin rajistar ku tuni.', 'products.startersAdded': 'An ƙara kayan farawa {count}. Saita farashi da hannun jari kafin sayarwa.',
     'products.confirmRemove': 'A cire wannan kaya?', 'products.removed': 'An cire kaya', 'products.added': 'An ƙara kaya', 'products.updated': 'An sabunta kaya',
     'products.nameRequired': 'Sunan kaya ba zai iya zama babu komai ba', 'products.duplicate': 'Akwai kaya mai suna “{name}” tuni',
     'products.priceUpdated': 'An sabunta farashi. Rahotannin baya za su riƙe farashinsu na asali.', 'products.priceSynced': 'An sabunta farashi a shafin Kayayyaki ma',
@@ -503,7 +503,7 @@
     'dlg.cloneHelp': 'Copy everything from {date} go new date. The first one no go change.', 'dlg.newDate': 'New date',
     'dlg.move': 'Move Report', 'dlg.clone': 'Copy Report',
 
-    'products.title': 'Products', 'products.help': 'Manage your products, prices and opening stock.', 'products.add': '+ Add Product',
+    'products.title': 'Products', 'products.help': 'Manage your products, prices and opening stock.', 'products.add': '+ Add Product', 'products.addStarters': 'Add industry starter items', 'products.industryHint': 'Suggestions for {business} don ready. Starter items get zero price and stock; check dem before you sell.', 'products.startersExist': 'These starter items don already dey for your register.', 'products.startersAdded': 'We don add {count} starter items. Set price and opening stock before you sell.',
     'products.confirmRemove': 'You wan remove this product?', 'products.removed': 'Product don comot', 'products.added': 'Product don add', 'products.updated': 'Product don update',
     'products.nameRequired': 'Product name no fit empty', 'products.duplicate': 'Product wey dem call “{name}” don already dey',
     'products.priceUpdated': 'Price don update. Old reports go keep their old price.', 'products.priceSynced': 'We update the price for Products page too',

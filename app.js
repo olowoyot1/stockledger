@@ -450,6 +450,7 @@
       + '<td><small class="muted">' + esc(x.baseUnit || 'Piece') + ' · ' + esc(x.currency || 'NGN') + '</small><button class="btn units-btn" type="button"' + (ro ? ' disabled' : '') + '>Units / Currency</button><button class="btn btn-danger rm" type="button"' + (ro ? ' disabled' : '') + '>' + th('common.remove') + '</button></td></tr>').join('')
       || '<tr><td colspan="10" class="muted">' + th('products.empty') + '</td></tr>';
     $('addProductBtn').disabled = ro;
+    $('addStarterItemsBtn').disabled = ro;
   }
   const nameTaken = (name, exceptId) => products.some(p => p.id !== exceptId && String(p.name).trim().toLowerCase() === name.trim().toLowerCase());
 
@@ -514,6 +515,27 @@
     products.push(p);
     ensureSkus(); if (!write(KEYS.products, products)) { toast(t('toast.storageFull')); return; }
     $('productDialog').close(); prod(); sales(); toast(t('products.added'));
+  }
+
+  function addIndustryStarterItems() {
+    if (!guard()) return;
+    const suggestions = window.StockLedgerBusinessTypes.starterItemsFor(account().businessType);
+    const additions = suggestions.filter(item => !nameTaken(item.name));
+    if (!additions.length) { toast(t('products.startersExist')); return; }
+
+    const previousProducts = products;
+    products = [...products, ...additions.map(item => ({
+      id: uid('P'), sku: '', category: item.category, name: item.name, barcode: '',
+      price: 0, costPrice: 0, reorderLevel: 0, taxCode: 'standard', taxRate: 7.5,
+      opening: 0, baseUnit: item.baseUnit || 'Piece', units: [{ name: item.baseUnit || 'Piece', factor: 1 }], currency: 'NGN'
+    }))];
+    ensureSkus();
+    if (!write(KEYS.products, products)) {
+      products = previousProducts;
+      toast(t('toast.storageFull'));
+      return;
+    }
+    prod(); sales(); toast(t('products.startersAdded', { count: additions.length }));
   }
 
   function editProductUnits(p) {
@@ -1086,6 +1108,7 @@
       write(KEYS.deleted, deletedProductIds); write(KEYS.products, products); prod(); sales(); reports(); analytics(); toast(t('products.removed'));
     });
     $('addProductBtn').addEventListener('click', () => openProductDialog());
+    $('addStarterItemsBtn').addEventListener('click', addIndustryStarterItems);
     $('productsScanBtn').addEventListener('click', scanForProducts);
     $('pCategory').addEventListener('change', toggleNewCategory);
     $('presetUnitsBtn')?.addEventListener('click', insertLocalUnitNames);
@@ -1369,7 +1392,7 @@
     if (!SLAuth.loggedIn()) return;
     $('loginScreen').classList.add('hidden'); $('app').classList.remove('hidden');
     const businessType = account().businessType || 'general-retail';
-    $('industrySetupHint').textContent = 'Starter categories for ' + window.StockLedgerBusinessTypes.labelFor(businessType) + ' are ready. Add your own products and opening stock to begin.';
+    $('industrySetupHint').textContent = t('products.industryHint', { business: window.StockLedgerBusinessTypes.labelFor(businessType) });
     bind();
     menuMode = localStorage.getItem('sl_menu_mode_v1') === 'grid' ? 'grid' : 'list'; menuOpen = menuMode === 'grid'; applyTheme(); syncMenuView();
     document.dispatchEvent(new CustomEvent('sl:ready'));
