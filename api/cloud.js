@@ -409,7 +409,7 @@ function mergeState(remoteData, incomingData) {
 const norm = s => String(s || '').trim().toLowerCase();
 const validUsername = u => /^\S{3,100}$/.test(u) && !HAS_CONTROL.test(u);
 const validPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 128;
-  const BUSINESS_TYPES = new Set(['general-retail','grocery-provision','mini-mart','fashion-clothing','footwear','cosmetics-beauty','hair-products','phone-electronics','computer-accessories','household-goods','building-materials','auto-parts','pharmacy','bookstore-stationery','baby-products','furniture','jewelry','wholesale-trading','market-produce','hair-trading','hairdressing','services','restaurant-eatery','foodstuff-grains','bakery','snacks-small-chops','drinks-distributor','frozen-food','butcher-poultry','fish-seafood','palm-oil','catering','salon-barbing','tailoring','laundry','cosmetics-production','soap-detergent','water-refill','farming-inputs','livestock-poultry','fish-farming','block-making','manufacturing-other']);
+  const BUSINESS_TYPES = new Set(['general-retail','grocery-provision','mini-mart','fashion-clothing','footwear','cosmetics-beauty','hair-products','phone-electronics','computer-accessories','household-goods','building-materials','auto-parts','pharmacy','bookstore-stationery','baby-products','furniture','jewelry','wholesale-trading','market-produce','hair-trading','hairdressing','services','restaurant-eatery','foodstuff-grains','bakery','snacks-small-chops','drinks-distributor','frozen-food','butcher-poultry','fish-seafood','palm-oil','catering','salon-barbing','tailoring','laundry','cosmetics-production','soap-detergent','water-refill','farming-inputs','livestock-poultry','fish-farming','block-making','manufacturing-other','transport-logistics','automobile-repair','printing-branding','photography-media','events-rentals','education-training','health-wellness','hotel-hospitality','cleaning-services','beauty-spa','real-estate','professional-services','telecom-services','electrical-services','plumbing-services','other-local-business']);
   const validBusinessType = value => typeof value === 'string' && BUSINESS_TYPES.has(value);
 
 function access(ws, now = Date.now(), extra = {}) {
@@ -423,7 +423,7 @@ function access(ws, now = Date.now(), extra = {}) {
   const end = ws.plan === 'active' ? paidUntil : trialEnds;
   const users = extra.users || 1;
   return {
-    businessName: ws.business_name, businessType: ws.business_type || 'general-retail', username: extra.username || ws.username || '', plan: ws.plan, canWrite, role, users,
+    businessName: ws.business_name, businessType: ws.business_type || 'general-retail', brandColor: ws.brand_color || '#005841', brandLogoDataUrl: ws.brand_logo_data_url || '', username: extra.username || ws.username || '', plan: ws.plan, canWrite, role, users,
     pricePerUser: PRICE_PER_USER, monthlyAmount: users * PRICE_PER_USER,
     endsAt: end ? new Date(end).toISOString() : null,
     daysLeft: end ? Math.max(0, Math.ceil((end - now) / 86400000)) : null
@@ -606,6 +606,17 @@ async function handler(req, res) {
     const canWrite = access(ws, Date.now(), { role }).canWrite;
     const isOwner = role === 'owner' || role === 'superadmin';
     const stateUrl = TABLE + '?id=eq.' + enc(ws.id);
+
+    if (action === 'updateBranding') {
+      if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only the business owner can change workspace branding.');
+      const brandColor = typeof body.brandColor === 'string' ? body.brandColor : '';
+      const brandLogoDataUrl = body.brandLogoDataUrl === '' || body.brandLogoDataUrl === null ? null : body.brandLogoDataUrl;
+      if (!/^#[0-9a-f]{6}$/i.test(brandColor)) return fail(res, 400, 'BAD_REQUEST', 'Choose a valid six-digit hex color.');
+      if (brandLogoDataUrl !== null && (typeof brandLogoDataUrl !== 'string' || brandLogoDataUrl.length > 350000 || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(brandLogoDataUrl))) return fail(res, 400, 'BAD_REQUEST', 'Upload a PNG, JPEG or WebP logo no larger than 250 KB.');
+      const patch = await sb(WS + '?id=eq.' + enc(ws.id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ brand_color: brandColor, brand_logo_data_url: brandLogoDataUrl }) });
+      const updated = patch[0];
+      return send(res, 200, { ok: true, account: access(updated, Date.now(), { username: a.username }) });
+    }
 
     if (action === 'initializePayment') {
       if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only a business owner can pay for this workspace.');

@@ -290,6 +290,8 @@ test('signup returns a token, never stores a plaintext password, rejects bad inp
   assert.ok(r.body.token && r.body.workspaceId);
   assert.equal(r.body.account.plan, 'trial');
   assert.equal(r.body.account.businessType, 'general-retail');
+  assert.equal(r.body.account.brandColor, '#005841');
+  assert.equal(r.body.account.brandLogoDataUrl, '');
   assert.equal(db.tables.dc_workspaces[0].business_type, 'general-retail');
   assert.ok(db.tables.dc_workspaces[0].pin_hash.startsWith('scrypt:'));
   assert.ok(!JSON.stringify(db.tables).includes('correct-horse'));
@@ -304,6 +306,23 @@ test('signup returns a token, never stores a plaintext password, rejects bad inp
   const hairTrading = await signup('hair@shop.ng', 'correct-horse', 'Hair Trading', 'hair-trading');
   assert.equal(hairTrading.body.account.businessType, 'hair-trading');
   assert.equal(db.tables.dc_workspaces[2].business_type, 'hair-trading');
+  const transport = await signup('transport@shop.ng', 'correct-horse', 'Local Transport', 'transport-logistics');
+  assert.equal(transport.body.account.businessType, 'transport-logistics');
+  assert.equal(db.tables.dc_workspaces[3].business_type, 'transport-logistics');
+});
+
+test('workspace branding updates are validated and scoped to the signed-in owner', async () => {
+  const owner = await signup();
+  const saved = await call({ action: 'updateBranding', brandColor: '#A12b3C', brandLogoDataUrl: 'data:image/webp;base64,YWJj' }, owner.body.token);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.account.brandColor, '#A12b3C');
+  assert.equal(saved.body.account.brandLogoDataUrl, 'data:image/webp;base64,YWJj');
+  assert.equal(db.tables.dc_workspaces[0].brand_color, '#A12b3C');
+  assert.equal((await call({ action: 'updateBranding', brandColor: 'red', brandLogoDataUrl: '' }, owner.body.token)).body.code, 'BAD_REQUEST');
+  assert.equal((await call({ action: 'updateBranding', brandColor: '#112233', brandLogoDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, owner.body.token)).body.code, 'BAD_REQUEST');
+  await call({ action: 'addUser', newUsername: 'branding-staff', newPassword: 'staff-pass-1' }, owner.body.token);
+  const staff = await call({ action: 'login', username: 'branding-staff', password: 'staff-pass-1' });
+  assert.equal((await call({ action: 'updateBranding', brandColor: '#123456', brandLogoDataUrl: '' }, staff.body.token)).status, 403);
 });
 
 test('login: success, failure, lockout, and no user enumeration', async () => {

@@ -116,7 +116,7 @@
     'err.USERNAME_TAKEN': 'That login is already taken.', 'err.FORBIDDEN': 'You do not have permission to do that.',
     'err.SUBSCRIPTION_ENDED': 'Your trial or subscription has ended. Renew to keep saving changes.', 'err.PAYLOAD_TOO_LARGE': 'Data is too large. Export older reports and try again.',
     'err.CONFLICT': 'Another device saved at the same time. Please try again.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'Data was reset on another device. Reloading…',
-    'err.BAD_REQUEST': 'That request was not valid.', 'err.STAFF_LIMIT': 'Staff limit reached.', 'err.SERVER_ERROR': 'Something went wrong on our side. Please try again.',
+    'err.BAD_REQUEST': 'That request was not valid.', 'err.BUSINESS_TYPE': 'Choose a valid business type.', 'err.STAFF_LIMIT': 'Staff limit reached.', 'err.SERVER_ERROR': 'Something went wrong on our side. Please try again.',
     'err.NETWORK': 'Could not reach the server. Check your connection.'
   };
 
@@ -132,7 +132,7 @@
     'login.eyebrow': 'Maka azụmahịa na-eto eto', 'login.headline1': 'Mara ihe ere.', 'login.headline2': 'Mara ihe fọdụrụ.',
     'login.lead': 'Soro ire ahịa kwa ụbọchị, ngwongwo, ire ahịa n’ụgwọ na ndị ji ụgwọ n’otu ebe dị mfe.', 'login.p1': 'Njikwa ngwongwo kwa ụbọchị', 'login.p2': 'Ohere dị mfe maka ndị ọrụ', 'login.p3': 'Ọnụ ahịa doro anya',
     'login.welcome': 'Nnọọ ọzọ', 'login.welcomeSub': 'Banye n’akaụntụ StockLedger gị', 'login.createTitle': 'Mepụta azụmahịa gị', 'login.createSub': 'Nnwale ụbọchị 14 n’efu, ma emesịa ₦{price} n’otu onye n’ọnwa. Ọ dịghị kaadị achọrọ.',
-    'login.business': 'Aha azụmahịa', 'login.user': 'Email ma ọ bụ aha njirimara', 'login.password': 'Paswọọdụ', 'login.newPassword': 'Mepụta paswọọdụ (mkpụrụedemede 8 ma ọ bụ karịa)',
+    'login.business': 'Aha azụmahịa', 'login.businessType': 'Ụdị azụmahịa', 'login.chooseBusinessType': 'Họrọ ụdị azụmahịa gị', 'login.industryHelp': 'Anyị ga-ahazi ụdị ngwaahịa mmalite maka azụmahịa gị.', 'login.user': 'Email ma ọ bụ aha njirimara', 'login.password': 'Paswọọdụ', 'login.newPassword': 'Mepụta paswọọdụ (mkpụrụedemede 8 ma ọ bụ karịa)',
     'login.submitIn': 'Banye', 'login.submitUp': 'Mepụta akaụntụ', 'login.create': 'Mepụta azụmahịa ọhụrụ', 'login.haveAccount': 'Enwere m akaụntụ',
     'login.remember': 'Cheta m', 'login.forgot': 'Echefuru paswọọdụ?', 'login.forgotHelp': 'Rịọ onye nwe azụmahịa gị ka o setịrị gị paswọọdụ ọhụrụ.', 'login.show': 'Gosi paswọọdụ', 'login.hide': 'Zoo paswọọdụ',
     'login.offline': 'Na-arụ ọrụ n’enweghị ịntanet, na-ekekọrịta mgbe ị nọ n’ịntanet',
@@ -228,7 +228,7 @@
     'err.USERNAME_TAKEN': 'Onye were aha nbanye ahụ.', 'err.FORBIDDEN': 'Ị nweghị ikike ime nke ahụ.',
     'err.SUBSCRIPTION_ENDED': 'Nnwale gị ma ọ bụ nrịgo gị agwụla. Kwụghachi ka ị nwee ike ichekwa mgbanwe.', 'err.PAYLOAD_TOO_LARGE': 'Data buru oke ibu. Bupụ akụkọ ochie ma nwaa ọzọ.',
     'err.CONFLICT': 'Ngwaọrụ ọzọ chekwara n’otu oge. Biko nwaa ọzọ.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'Ehichapụla data n’ngwaọrụ ọzọ. Na-emegharị…',
-    'err.BAD_REQUEST': 'Arịrịọ ahụ adịghị mma.', 'err.STAFF_LIMIT': 'Ruola oke ndị ọrụ.', 'err.SERVER_ERROR': 'Nsogbu mere n’akụkụ anyị. Biko nwaa ọzọ.',
+    'err.BAD_REQUEST': 'Arịrịọ ahụ adịghị mma.', 'err.BUSINESS_TYPE': 'Họrọ ụdị azụmahịa ziri ezi.', 'err.STAFF_LIMIT': 'Ruola oke ndị ọrụ.', 'err.SERVER_ERROR': 'Nsogbu mere n’akụkụ anyị. Biko nwaa ọzọ.',
     'err.NETWORK': 'Enweghị ike ịkpọtụrụ sava. Lelee njikọ gị.'
   };
 
@@ -244,7 +244,7 @@
     'login.eyebrow': 'Fún àwọn iṣẹ́ òwò tó ń dàgbà', 'login.headline1': 'Mọ ohun tí a tà.', 'login.headline2': 'Mọ ohun tó kù.',
     'login.lead': 'Tọpa títà ojoojúmọ́, ọjà, títà lórí gbèsè àti àwọn onígbèsè ní ibi kan tó rọrùn.', 'login.p1': 'Ìtọ́jú ọjà ojoojúmọ́', 'login.p2': 'Àyè rírọrùn fún òṣìṣẹ́', 'login.p3': 'Owó tó ṣe kedere',
     'login.welcome': 'Káàbọ̀ padà', 'login.welcomeSub': 'Wọlé sí àkọọ́lẹ̀ StockLedger rẹ', 'login.createTitle': 'Ṣí iṣẹ́ òwò rẹ', 'login.createSub': 'Àdánwò ọjọ́ 14 lọ́fẹ̀ẹ́, lẹ́yìn náà ₦{price} fún ẹni kọ̀ọ̀kan lóṣù. Kò sí kaadi tí a nílò.',
-    'login.business': 'Orúkọ iṣẹ́ òwò', 'login.user': 'Ímeèlì tàbí orúkọ olùlò', 'login.password': 'Ọ̀rọ̀ aṣínà', 'login.newPassword': 'Ṣẹ̀dá ọ̀rọ̀ aṣínà (8 tàbí jù bẹ́ẹ̀ lọ)',
+    'login.business': 'Orúkọ iṣẹ́ òwò', 'login.businessType': 'Irú iṣẹ́ òwò', 'login.chooseBusinessType': 'Yan irú iṣẹ́ òwò rẹ', 'login.industryHelp': 'A ó ṣètò àwọn ẹ̀ka ọjà ìbẹ̀rẹ̀ tó bá iṣẹ́ òwò rẹ mu.', 'login.user': 'Ímeèlì tàbí orúkọ olùlò', 'login.password': 'Ọ̀rọ̀ aṣínà', 'login.newPassword': 'Ṣẹ̀dá ọ̀rọ̀ aṣínà (8 tàbí jù bẹ́ẹ̀ lọ)',
     'login.submitIn': 'Wọlé', 'login.submitUp': 'Ṣí àkọọ́lẹ̀', 'login.create': 'Ṣí iṣẹ́ òwò tuntun', 'login.haveAccount': 'Mo ti ní àkọọ́lẹ̀',
     'login.remember': 'Ranti mi', 'login.forgot': 'Gbàgbé ọ̀rọ̀ aṣínà?', 'login.forgotHelp': 'Bẹ onílé iṣẹ́ òwò rẹ pé kó ṣètò ọ̀rọ̀ aṣínà tuntun fún ọ.', 'login.show': 'Fi ọ̀rọ̀ aṣínà hàn', 'login.hide': 'Fi ọ̀rọ̀ aṣínà pamọ́',
     'login.offline': 'Ó ń ṣiṣẹ́ láìsí íńtánẹ́ẹ̀tì, ó sì ń ṣọ̀kan nígbà tí o bá wà lórí íńtánẹ́ẹ̀tì',
@@ -340,7 +340,7 @@
     'err.USERNAME_TAKEN': 'Ẹlòmíràn ti lo orúkọ ìwọlé yẹn.', 'err.FORBIDDEN': 'O kò ní àṣẹ láti ṣe bẹ́ẹ̀.',
     'err.SUBSCRIPTION_ENDED': 'Àdánwò tàbí ìforúkọsílẹ̀ rẹ ti parí. Sọ ọ́ di tuntun láti máa fi àyípadà pamọ́.', 'err.PAYLOAD_TOO_LARGE': 'Dátà pọ̀ jù. Gbé àwọn ìròyìn àtijọ́ jáde kí o tún gbìyànjú.',
     'err.CONFLICT': 'Ẹ̀rọ mìíràn fi pamọ́ ní àkókò kan náà. Jọ̀wọ́ tún gbìyànjú.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'A ti pa dátà rẹ́ lórí ẹ̀rọ mìíràn. Ń tún gbé wá…',
-    'err.BAD_REQUEST': 'Ìbéèrè yẹn kò tọ́.', 'err.STAFF_LIMIT': 'Ààlà òṣìṣẹ́ ti pé.', 'err.SERVER_ERROR': 'Ìṣòro wà ní ẹ̀gbẹ́ wa. Jọ̀wọ́ tún gbìyànjú.',
+    'err.BAD_REQUEST': 'Ìbéèrè yẹn kò tọ́.', 'err.BUSINESS_TYPE': 'Yan irú iṣẹ́ òwò tó bófin mu.', 'err.STAFF_LIMIT': 'Ààlà òṣìṣẹ́ ti pé.', 'err.SERVER_ERROR': 'Ìṣòro wà ní ẹ̀gbẹ́ wa. Jọ̀wọ́ tún gbìyànjú.',
     'err.NETWORK': 'Kò lè dé ẹ̀rọ olùpèsè. Ṣàyẹ̀wò ìsopọ̀ rẹ.'
   };
 
@@ -356,7 +356,7 @@
     'login.eyebrow': 'Don kasuwancin da ke girma', 'login.headline1': 'Ka san abin da aka sayar.', 'login.headline2': 'Ka san abin da ya rage.',
     'login.lead': 'Bibiyi tallace-tallace na yau da kullum, kaya, bashi da masu bashi a wuri guda mai sauƙi.', 'login.p1': 'Kula da kaya kullum', 'login.p2': 'Sauƙin shiga ga ma’aikata', 'login.p3': 'Farashi a bayyane',
     'login.welcome': 'Barka da dawowa', 'login.welcomeSub': 'Shiga asusun StockLedger naka', 'login.createTitle': 'Buɗe kasuwancinka', 'login.createSub': 'Gwajin kwana 14 kyauta, sannan ₦{price} ga kowane mutum a wata. Ba a buƙatar kati.',
-    'login.business': 'Sunan kasuwanci', 'login.user': 'Imel ko sunan mai amfani', 'login.password': 'Kalmar sirri', 'login.newPassword': 'Ƙirƙiri kalmar sirri (haruffa 8 ko fiye)',
+    'login.business': 'Sunan kasuwanci', 'login.businessType': 'Nau’in kasuwanci', 'login.chooseBusinessType': 'Zaɓi nau’in kasuwancinka', 'login.industryHelp': 'Za mu tsara nau’ukan kayayyakin farawa bisa kasuwancinka.', 'login.user': 'Imel ko sunan mai amfani', 'login.password': 'Kalmar sirri', 'login.newPassword': 'Ƙirƙiri kalmar sirri (haruffa 8 ko fiye)',
     'login.submitIn': 'Shiga', 'login.submitUp': 'Buɗe asusu', 'login.create': 'Buɗe sabon kasuwanci', 'login.haveAccount': 'Ina da asusu',
     'login.remember': 'Tuna da ni', 'login.forgot': 'Ka manta kalmar sirri?', 'login.forgotHelp': 'Ka roƙi mai kasuwancinka ya saita maka sabuwar kalmar sirri.', 'login.show': 'Nuna kalmar sirri', 'login.hide': 'Ɓoye kalmar sirri',
     'login.offline': 'Yana aiki ba tare da intanet ba, yana daidaitawa idan ka haɗu da intanet',
@@ -452,7 +452,7 @@
     'err.USERNAME_TAKEN': 'Wani ya riga ya yi amfani da wannan sunan shiga.', 'err.FORBIDDEN': 'Ba ka da izinin yin haka.',
     'err.SUBSCRIPTION_ENDED': 'Gwajinka ko rajistarka ya ƙare. Sabunta don ci gaba da ajiye canje-canje.', 'err.PAYLOAD_TOO_LARGE': 'Bayanai sun yi yawa. Fitar da tsofaffin rahotanni ka sake gwadawa.',
     'err.CONFLICT': 'Wata na’ura ta ajiye a lokaci guda. Don Allah a sake gwadawa.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'An share bayanai a wata na’ura. Ana sake lodawa…',
-    'err.BAD_REQUEST': 'Wannan buƙatar ba ta da inganci.', 'err.STAFF_LIMIT': 'An kai iyakar ma’aikata.', 'err.SERVER_ERROR': 'Wata matsala ta faru daga gare mu. Don Allah a sake gwadawa.',
+    'err.BAD_REQUEST': 'Wannan buƙatar ba ta da inganci.', 'err.BUSINESS_TYPE': 'Zaɓi ingantaccen nau’in kasuwanci.', 'err.STAFF_LIMIT': 'An kai iyakar ma’aikata.', 'err.SERVER_ERROR': 'Wata matsala ta faru daga gare mu. Don Allah a sake gwadawa.',
     'err.NETWORK': 'Ba a iya haɗawa da sabar ba. Duba haɗin intanetinka.'
   };
 
@@ -468,7 +468,7 @@
     'login.eyebrow': 'For business wey dey grow', 'login.headline1': 'Know wetin sell.', 'login.headline2': 'Know wetin remain.',
     'login.lead': 'Track daily sales, your stock, credit and people wey dey owe you for one easy place.', 'login.p1': 'Control your stock everyday', 'login.p2': 'Easy way for your workers to enter', 'login.p3': 'Price clear well well',
     'login.welcome': 'Welcome back', 'login.welcomeSub': 'Sign in to your StockLedger account', 'login.createTitle': 'Open your business', 'login.createSub': '14 days free trial, after that ₦{price} for each person every month. You no need card.',
-    'login.business': 'Business name', 'login.user': 'Email or Username', 'login.password': 'Password', 'login.newPassword': 'Make password (8 or more characters)',
+    'login.business': 'Business name', 'login.businessType': 'Business type', 'login.chooseBusinessType': 'Choose your business type', 'login.industryHelp': 'We go tailor your starter product categories to your business.', 'login.user': 'Email or Username', 'login.password': 'Password', 'login.newPassword': 'Make password (8 or more characters)',
     'login.submitIn': 'Login', 'login.submitUp': 'Open account', 'login.create': 'Open new business', 'login.haveAccount': 'I don already get account',
     'login.remember': 'Remember me', 'login.forgot': 'You forget password?', 'login.forgotHelp': 'Ask di owner of di business make e set new password for you.', 'login.show': 'Show password', 'login.hide': 'Hide password',
     'login.offline': 'E dey work without network, e go sync when network show',
@@ -564,7 +564,7 @@
     'err.USERNAME_TAKEN': 'Person don already use that login.', 'err.FORBIDDEN': 'You no get permission to do that one.',
     'err.SUBSCRIPTION_ENDED': 'Your trial or subscription don finish. Renew so you fit dey save changes.', 'err.PAYLOAD_TOO_LARGE': 'Data too much. Download old reports then try again.',
     'err.CONFLICT': 'Another device save for the same time. Abeg try again.', 'err.STALE_SYNC': 'Cloud data changed on another device. Your local changes are being merged.', 'err.RESET': 'Dem clear the data for another device. E dey reload…',
-    'err.BAD_REQUEST': 'That request no correct.', 'err.STAFF_LIMIT': 'You don reach the maximum workers.', 'err.SERVER_ERROR': 'Wahala happen for our side. Abeg try again.',
+    'err.BAD_REQUEST': 'That request no correct.', 'err.BUSINESS_TYPE': 'Choose correct business type.', 'err.STAFF_LIMIT': 'You don reach the maximum workers.', 'err.SERVER_ERROR': 'Wahala happen for our side. Abeg try again.',
     'err.NETWORK': 'We no fit reach the server. Check your network.'
   };
 

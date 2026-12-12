@@ -124,7 +124,14 @@
     const c = account(), name = c.businessName || SLAuth.username();
     $('userDisplay').textContent = name + (c.role === 'superadmin' ? ' · ' + t('acct.superadmin') : c.plan === 'trial' && c.canWrite ? ' · ' + t('acct.trialLeft', { n: c.daysLeft }) : c.canWrite === false ? ' · ' + t('acct.ended') : '');
     $('brandName').textContent = c.businessName || t('app.brand');
+    const logo = document.querySelector('.brand-logo');
+    if (logo) logo.src = c.brandLogoDataUrl || '/logo.png';
+    applyBrandColor(c.brandColor || '#005841');
     $('companiesNavBtn').classList.toggle('hidden', c.role !== 'superadmin');
+    $('businessBrandingPanel').classList.toggle('hidden', c.role === 'staff' || c.role === 'superadmin');
+    $('brandColorInput').value = c.brandColor || '#005841';
+    $('brandLogoPreview').src = c.brandLogoDataUrl || '/logo.png';
+    $('clearBrandLogoBtn').disabled = !c.brandLogoDataUrl;
     $('readOnlyBanner').classList.toggle('hidden', c.canWrite !== false);
     document.body.classList.toggle('is-readonly', c.canWrite === false);
     const isStaff = c.role === 'staff';
@@ -707,7 +714,24 @@
 
   function renderAll() { showAccount(); sales(); prod(); reports(); analytics(); }
 
-  let menuMode = 'grid', menuOpen = true;
+  function applyBrandColor(value) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(value || ''))) return;
+    document.documentElement.style.setProperty('--brand', value);
+    document.documentElement.style.setProperty('--brand-dark', `color-mix(in srgb, ${value} 82%, #000)`);
+    document.documentElement.style.setProperty('--brand-ink', `color-mix(in srgb, ${value} 62%, #000)`);
+    document.documentElement.style.setProperty('--brand-soft', `color-mix(in srgb, ${value} 12%, var(--card))`);
+  }
+
+  const THEME_KEY = 'sl_theme_preference_v1';
+  function applyTheme() {
+    const preference = localStorage.getItem(THEME_KEY) || 'system';
+    const dark = preference === 'dark' || (preference === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (preference === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    if ($('themePreference')) $('themePreference').value = preference;
+  }
+
+  let menuMode = localStorage.getItem('sl_menu_mode_v1') === 'grid' ? 'grid' : 'list', menuOpen = false;
   function syncMenuView() {
     const launcherOpen = menuMode === 'grid' && menuOpen;
     const workspace = $('workspace');
@@ -721,7 +745,8 @@
     $('main').inert = launcherOpen;
   }
   function setMenuMode(mode) {
-    menuMode = mode === 'list' ? 'list' : 'grid';
+    menuMode = mode === 'grid' ? 'grid' : 'list';
+    localStorage.setItem('sl_menu_mode_v1', menuMode);
     menuOpen = menuMode === 'grid';
     syncMenuView();
     if (menuOpen) $('mainNav').querySelector('.nav-btn:not(.hidden)')?.focus({ preventScroll: true });
@@ -918,7 +943,39 @@
     } catch (e) { toast(SLAuth.errorText(e)); }
   }
 
+  let pendingBrandLogo = undefined;
+  async function prepareBrandLogo(file) {
+    if (!file) return '';
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Choose a PNG, JPEG or WebP image under 5 MB.');
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 512 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height); image.close();
+    const result = canvas.toDataURL('image/webp', 0.82);
+    if (result.length > 350000) throw new Error('This logo is still too large after resizing. Choose a simpler image.');
+    return result;
+  }
+  async function saveBranding() {
+    const msg = $('brandingMessage'), btn = $('saveBrandingBtn');
+    btn.disabled = true; msg.textContent = 'Saving business branding…';
+    try {
+      const out = await api('updateBranding', { brandColor: $('brandColorInput').value, brandLogoDataUrl: pendingBrandLogo === undefined ? (account().brandLogoDataUrl || '') : pendingBrandLogo });
+      storeAccount(out.account); pendingBrandLogo = undefined; $('brandLogoInput').value = ''; msg.textContent = 'Business branding saved.';
+    } catch (e) { msg.textContent = SLAuth.errorText(e); } finally { btn.disabled = false; }
+  }
+
   function bind() {
+    applyTheme();
+    $('themePreference').addEventListener('change', () => { localStorage.setItem(THEME_KEY, $('themePreference').value); applyTheme(); });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if ((localStorage.getItem(THEME_KEY) || 'system') === 'system') applyTheme(); });
+    $('brandLogoInput').addEventListener('change', async () => {
+      const file = $('brandLogoInput').files[0]; if (!file) return;
+      try { pendingBrandLogo = await prepareBrandLogo(file); $('brandLogoPreview').src = pendingBrandLogo; $('clearBrandLogoBtn').disabled = false; $('brandingMessage').textContent = 'Logo ready to save.'; }
+      catch (e) { $('brandingMessage').textContent = e.message; $('brandLogoInput').value = ''; }
+    });
+    $('clearBrandLogoBtn').addEventListener('click', () => { pendingBrandLogo = ''; $('brandLogoPreview').src = '/logo.png'; $('clearBrandLogoBtn').disabled = true; });
+    $('saveBrandingBtn').addEventListener('click', saveBranding);
     $('businessDate').value = ui.date || today(); $('reportFrom').value = ui.from || today(); $('reportTo').value = ui.to || today(); $('salesSearch').value = ui.search || '';
     navigator.storage?.persist?.().catch(() => {});
     const leave = () => flush();
@@ -1314,10 +1371,11 @@
     const businessType = account().businessType || 'general-retail';
     $('industrySetupHint').textContent = 'Starter categories for ' + window.StockLedgerBusinessTypes.labelFor(businessType) + ' are ready. Add your own products and opening stock to begin.';
     bind();
-    menuMode = 'grid'; menuOpen = true; syncMenuView();
+    menuMode = localStorage.getItem('sl_menu_mode_v1') === 'grid' ? 'grid' : 'list'; menuOpen = menuMode === 'grid'; applyTheme(); syncMenuView();
     document.dispatchEvent(new CustomEvent('sl:ready'));
     handlePaymentReturn();
   }
+  applyTheme();
   const start = () => SLAuth.ready.then(boot);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

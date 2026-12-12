@@ -51,6 +51,24 @@
       ['fish-farming', 'Fish farming / aquaculture', ['Fingerlings', 'Fish feed', 'Harvest fish', 'Farm supplies']],
       ['block-making', 'Block making / building products', ['Blocks', 'Paving stones', 'Sand & aggregates', 'Other products']],
       ['manufacturing-other', 'Small-scale manufacturing', ['Raw materials', 'Finished goods', 'Packaging', 'Other products']]
+    ]},
+    { group: 'Local services & trades', items: [
+      ['transport-logistics', 'Transport / logistics', ['Transport jobs', 'Delivery services', 'Fuel & consumables', 'Other services']],
+      ['automobile-repair', 'Automobile repair / mechanic', ['Repairs', 'Servicing', 'Spare parts', 'Labour']],
+      ['printing-branding', 'Printing / branding', ['Print jobs', 'Signage', 'Design services', 'Materials']],
+      ['photography-media', 'Photography / media', ['Photo sessions', 'Video coverage', 'Prints', 'Equipment']],
+      ['events-rentals', 'Events / rentals', ['Event services', 'Equipment hire', 'Decorations', 'Consumables']],
+      ['education-training', 'Education / training', ['Tuition', 'Training sessions', 'Books & materials', 'Other services']],
+      ['health-wellness', 'Health / wellness services', ['Consultations', 'Treatments', 'Wellness products', 'Other services']],
+      ['hotel-hospitality', 'Hotel / hospitality', ['Room bookings', 'Food & drinks', 'Laundry', 'Guest supplies']],
+      ['cleaning-services', 'Cleaning services', ['Cleaning jobs', 'Cleaning supplies', 'Equipment hire', 'Other services']],
+      ['beauty-spa', 'Spa / beauty services', ['Treatments', 'Nail services', 'Beauty products', 'Other services']],
+      ['real-estate', 'Real estate / property services', ['Property sales', 'Rentals', 'Agency services', 'Maintenance']],
+      ['professional-services', 'Professional services', ['Consultations', 'Project work', 'Retainers', 'Other services']],
+      ['telecom-services', 'Telecom / phone services', ['Airtime', 'Data', 'Device accessories', 'Service charges']],
+      ['electrical-services', 'Electrical / solar services', ['Installations', 'Repairs', 'Electrical materials', 'Solar equipment']],
+      ['plumbing-services', 'Plumbing services', ['Repairs', 'Installations', 'Pipes & fittings', 'Labour']],
+      ['other-local-business', 'Other local business', ['Products', 'Services', 'Materials', 'Other']]
     ]}
   ];
   const lookup = Object.create(null);
