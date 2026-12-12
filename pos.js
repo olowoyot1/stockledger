@@ -36,10 +36,11 @@
     e.preventDefault(); if(!owner()) return;
     const p=products().find(x=>String(x.id)===$('posProduct').value), qty=Number($('posQty').value), unit=$('posUnit').value;
     const opt=$('posUnit').selectedOptions[0], factor=Number(opt?.dataset.factor||0), unitPrice=Number($('posUnitPrice').value);
-    if(!p||!(qty>0)||!(factor>0)||!Number.isFinite(unitPrice)||unitPrice<0) return SL().toast('Choose a product and enter a valid quantity and price.');
+    const baseQty=qty*factor, lineTotal=qty*unitPrice;
+    if(!p||!Number.isFinite(qty)||!(qty>0)||!Number.isFinite(factor)||!(factor>0)||!Number.isFinite(unitPrice)||unitPrice<0||!Number.isFinite(baseQty)||!Number.isFinite(lineTotal)) return SL().toast('Choose a product and enter a valid quantity and price.');
     if(cart.length&&cart[0].currency!==currencyOf(p)) return SL().toast('A single POS receipt can contain only one currency.');
     const taxRate=Number.isFinite(Number(p.taxRate))?Number(p.taxRate):(p.taxCode==='zero'||p.taxCode==='exempt'?0:7.5);
-    const line={id:SL().uid('LINE'),productId:p.id,name:p.name,qty,unit,baseQty:qty*factor,factor,unitPrice,total:qty*unitPrice,taxRate,currency:currencyOf(p),costPrice:Number(p.costPrice||0)};
+    const line={id:SL().uid('LINE'),productId:p.id,name:p.name,qty,unit,baseQty,factor,unitPrice,total:lineTotal,taxRate,currency:currencyOf(p),costPrice:Number(p.costPrice||0)};
     cart.push(line); renderCart(); $('posQty').value='1';
   }
   function owner(){return ['owner','superadmin','staff'].includes(SL().account()?.role);}
@@ -52,15 +53,15 @@
     const business=SL().account()?.businessName||'StockLedger Business';
     $('posReceipt').classList.remove('muted');
     $('posReceipt').innerHTML='<div class="receipt-head"><h2>'+esc(business)+'</h2><p>SALES RECEIPT</p><b>'+esc(sale.receiptNumber)+'</b><p>'+esc(sale.date)+' · '+esc(sale.branchName)+'</p></div>'+
-      '<table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>'+sale.lines.map(x=>'<tr><td>'+esc(x.name)+'<small>'+esc(x.unit)+'</small></td><td>'+x.qty+'</td><td>'+money(x.total,sale.currency)+'</td></tr>').join('')+'</tbody></table>'+
-      '<div class="receipt-total"><p>Subtotal: '+money(sale.subtotal,sale.currency)+'</p><p>Discount: '+money(sale.discount,sale.currency)+'</p><p>VAT: '+money(sale.taxAmount,sale.currency)+'</p><h3>Total paid: '+money(sale.amount,sale.currency)+'</h3><p>Payment: '+esc(sale.paymentMethod)+'</p><p>Thank you for your patronage.</p></div>';
+      '<table><colgroup><col style="width:52%"><col style="width:12%"><col style="width:36%"></colgroup><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>'+sale.lines.map(x=>'<tr><td>'+esc(x.name||x.description||'Item')+'<small>'+esc(x.unit||'')+'</small></td><td>'+esc(x.qty)+'</td><td>'+money(x.total,sale.currency)+'</td></tr>').join('')+'</tbody></table>'+
+      '<div class="receipt-total"><div class="receipt-row"><span>Subtotal</span><strong>'+money(sale.subtotal,sale.currency)+'</strong></div><div class="receipt-row"><span>Discount</span><strong>'+money(sale.discount,sale.currency)+'</strong></div><div class="receipt-row"><span>VAT</span><strong>'+money(sale.taxAmount,sale.currency)+'</strong></div><div class="receipt-row receipt-grand-total"><span>Total paid</span><strong>'+money(sale.amount,sale.currency)+'</strong></div><div class="receipt-row"><span>Payment</span><strong>'+esc(sale.paymentMethod)+'</strong></div><p class="receipt-thanks">Thank you for your patronage.</p></div>';
     $('posPrintBtn').disabled=false;
   }
   function checkout(){
     if(!owner()) return SL().toast('POS sales are not enabled for this account.');
     if(!cart.length) return;
     const t=total(), currency=cart[0].currency;
-    if(!(t.total>0)||t.discount>=t.subtotal) return SL().toast('Discount must be less than the sale subtotal.');
+    if(!Number.isFinite(t.subtotal)||!Number.isFinite(t.discount)||!Number.isFinite(t.tax)||!Number.isFinite(t.total)||!(t.total>0)||t.discount>=t.subtotal) return SL().toast('Discount must be less than the sale subtotal.');
     const saleId=SL().uid('POS'), receiptNumber='SL-'+Date.now().toString(36).toUpperCase();
     const paymentMethod=$('posPaymentMethod').value, stamp=new Date().toISOString();
     let discountRemaining=t.discount, applied=[], saleRecord=null;
