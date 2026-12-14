@@ -157,7 +157,8 @@
         <div class="panel">
           <div class="panel-head"><h3>Add item</h3></div>
           <form id="posItemForm" class="stack-form">
-            <label><span>Product</span><select id="posProduct" required></select></label>
+            <label><span>Search products</span><input id="posSearch" type="search" placeholder="Name, SKU or barcode" autocomplete="off"></label>
+            <label><span>Product</span><select id="posProduct" required></select><small id="posStockStatus" class="pos-stock-status" aria-live="polite">Choose a product to see available stock.</small></label>
             <label><span>Selling unit</span><select id="posUnit"></select></label>
             <label><span>Quantity</span><input id="posQty" type="number" min="0.001" step="any" value="1" required></label>
             <label><span>Unit price</span><input id="posUnitPrice" type="number" min="0" step="any" required></label>

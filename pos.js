@@ -10,15 +10,28 @@
   const esc=x=>SL().esc(x);
   const currencyOf=p=>/^[A-Z]{3}$/.test(String(p.currency||''))?p.currency:'NGN';
   const unitsOf=p=>Array.isArray(p.units)&&p.units.length?p.units:[{name:p.baseUnit||'Piece',factor:1}];
+  function remainingStock(p){
+    const stock=Number(SL().getProductStock?.(p.id)??0);
+    const reserved=cart.filter(line=>String(line.productId)===String(p.id)).reduce((sum,line)=>sum+Number(line.baseQty||0),0);
+    return Math.max(0,stock-reserved);
+  }
   function renderProducts(){
-    const ps=products();
+    const query=$('posSearch').value.trim().toLocaleLowerCase(), selected=$('posProduct').value;
+    const ps=products().filter(p=>[p.name,p.sku,p.barcode,p.baseUnit].some(value=>String(value||'').toLocaleLowerCase().includes(query)));
     $('posProduct').innerHTML='<option value="">Choose product</option>'+ps.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.baseUnit||'Piece')+'</option>').join('');
+    if(ps.some(p=>String(p.id)===selected)) $('posProduct').value=selected;
     updateUnit();
   }
   function updateUnit(){
     const p=products().find(x=>String(x.id)===$('posProduct').value);
     $('posUnit').innerHTML=unitsOf(p||{}).map(u=>'<option value="'+esc(u.name)+'" data-factor="'+Number(u.factor||1)+'">'+esc(u.name)+' ('+Number(u.factor||1)+' '+esc(p?.baseUnit||'base units')+')</option>').join('');
-    if(p) $('posUnitPrice').value=(Number(p.price||0)*Number(unitsOf(p)[0]?.factor||1)).toFixed(2);
+    if(p){ $('posUnitPrice').value=(Number(p.price||0)*Number(unitsOf(p)[0]?.factor||1)).toFixed(2); renderStockStatus(p); }
+    else $('posStockStatus').textContent='Choose a product to see available stock.';
+  }
+  function renderStockStatus(p){
+    const stock=remainingStock(p), base=p.baseUnit||'Piece';
+    $('posStockStatus').dataset.state=stock>0?'available':'empty';
+    $('posStockStatus').textContent=stock>0?'Available: '+stock+' '+base:'Out of stock';
   }
   function total(){
     const subtotal=cart.reduce((n,x)=>n+x.total,0), discount=Math.max(0,Number($('posDiscount').value||0));
@@ -31,12 +44,15 @@
       cart.map(x=>'<tr><td>'+esc(x.name)+'<small class="muted">'+esc(x.unit)+'</small></td><td>'+x.qty+'</td><td>'+money(x.unitPrice,cur)+'</td><td>'+money(x.total,cur)+'</td><td><button type="button" class="btn btn-danger pos-remove" data-id="'+esc(x.id)+'">Remove</button></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Cart is empty.</p>';
     $('posTotal').innerHTML='<span>Subtotal '+money(t.subtotal,cur)+' · Discount '+money(t.discount,cur)+' · VAT '+money(t.tax,cur)+'</span><strong>'+money(t.total,cur)+'</strong>';
     $('posCheckoutBtn').disabled=!cart.length||t.total<=0;
+    const selected=products().find(p=>String(p.id)===$('posProduct').value);
+    if(selected) renderStockStatus(selected);
   }
   function addItem(e){
     e.preventDefault(); if(!owner()) return;
     const p=products().find(x=>String(x.id)===$('posProduct').value), qty=Number($('posQty').value), unit=$('posUnit').value;
     const opt=$('posUnit').selectedOptions[0], factor=Number(opt?.dataset.factor||0), unitPrice=Number($('posUnitPrice').value);
     if(!p||!(qty>0)||!(factor>0)||!Number.isFinite(unitPrice)||unitPrice<0) return SL().toast('Choose a product and enter a valid quantity and price.');
+    if(qty*factor>remainingStock(p)+0.000001) return SL().toast('Not enough stock available. Current remaining stock: '+remainingStock(p)+' '+(p.baseUnit||'Piece')+'.');
     if(cart.length&&cart[0].currency!==currencyOf(p)) return SL().toast('A single POS receipt can contain only one currency.');
     const taxRate=Number.isFinite(Number(p.taxRate))?Number(p.taxRate):(p.taxCode==='zero'||p.taxCode==='exempt'?0:7.5);
     const line={id:SL().uid('LINE'),productId:p.id,name:p.name,qty,unit,baseQty:qty*factor,factor,unitPrice,total:qty*unitPrice,taxRate,currency:currencyOf(p),costPrice:Number(p.costPrice||0)};
@@ -97,6 +113,7 @@
     $('posItemForm').querySelectorAll('input,select,button').forEach(el=>{el.disabled=restricted;});
     $('posCheckoutBtn').disabled=restricted||!cart.length; $('posDiscount').disabled=restricted;
     $('posItemForm').addEventListener('submit',addItem);
+    $('posSearch').addEventListener('input',renderProducts);
     $('posProduct').addEventListener('change',updateUnit);
     $('posUnit').addEventListener('change',()=>{const p=products().find(x=>String(x.id)===$('posProduct').value),u=unitsOf(p||{}).find(x=>x.name===$('posUnit').value);if(p&&u)$('posUnitPrice').value=(Number(p.price||0)*Number(u.factor||1)).toFixed(2);});
     $('posDiscount').addEventListener('input',renderCart);
