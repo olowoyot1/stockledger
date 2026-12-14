@@ -1060,11 +1060,6 @@
     $('reportFrom').addEventListener('change', () => { ui.from = $('reportFrom').value; saveUI(); custom(); });
     $('reportTo').addEventListener('change', () => { ui.to = $('reportTo').value; saveUI(); custom(); });
 
-    $('productsBody').addEventListener('input', e => {
-      const tr = e.target.closest('tr[data-pid]'), p = tr && products.find(x => x.id === tr.dataset.pid), f = e.target.dataset.f;
-      if (!p || f !== 'opening' || !canEdit()) return;
-      p.opening = num(e.target.value); persistProducts();
-    });
     $('productsBody').addEventListener('change', e => {
       const tr = e.target.closest('tr[data-pid]'), p = tr && products.find(x => String(x.id) === String(tr.dataset.pid)), f = e.target.dataset.f;
       if (!p || !f || !guard()) return;
@@ -1085,8 +1080,28 @@
         const d = curDate(), r = days[d]?.rows?.find(x => x.id === p.id);
         if (r && !locked() && isCurrent(d)) { r.price = v; dirty.d = true; }
         flush(); sales(); reports(); toast(t('products.priceUpdated')); return;
+      } else if (f === 'opening') {
+        const previousOpening = num(p.opening), nextOpening = num(e.target.value);
+        const hasStockHistory = Object.values(branchDays[activeBranchId] || {}).some(day => (day?.rows || []).some(row => String(row.id) === String(p.id)));
+        p.opening = nextOpening;
+        if (hasStockHistory && previousOpening !== nextOpening) {
+          try {
+            applyBranchMovement(activeBranchId, p, 'stockCount', Math.max(0, currentStock(p) + nextOpening - previousOpening));
+            days = branchDays[activeBranchId] || {};
+            branchDays[activeBranchId] = days;
+            write(KEYS.branchDays, branchDays);
+            dirty.d = true;
+          } catch (error) {
+            p.opening = previousOpening;
+            e.target.value = String(previousOpening);
+            toast(error.message || 'Could not update opening stock.');
+            return;
+          }
+        }
       } else p[f] = f === 'category' ? e.target.value : num(e.target.value);
-      dirty.p = true; flush(); sales(); reports(); analytics(); if (f === 'reorderLevel' || f === 'opening') prod(); toast(t('products.updated'));
+      dirty.p = true; flush(); sales(); reports(); analytics(); if (f === 'reorderLevel' || f === 'opening') prod();
+      if (f === 'opening') document.dispatchEvent(new CustomEvent('sl:data'));
+      toast(t('products.updated'));
     });
     $('productsBody').addEventListener('click', async e => {
       const ub = e.target.closest('.units-btn');
