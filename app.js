@@ -1086,7 +1086,7 @@
         p.opening = nextOpening;
         if (hasStockHistory && previousOpening !== nextOpening) {
           try {
-            applyBranchMovement(activeBranchId, p, 'stockCount', Math.max(0, currentStock(p) + nextOpening - previousOpening));
+            applyBranchMovement(activeBranchId, p, 'stockCount', window.StockLedgerStockMath.openingStockAfterEdit(currentStock(p), previousOpening, nextOpening));
             days = branchDays[activeBranchId] || {};
             branchDays[activeBranchId] = days;
             write(KEYS.branchDays, branchDays);
