@@ -92,6 +92,8 @@
 
   function wire() {
     populateBusinessTypes();
+    const signupLink = new URLSearchParams(location.search).get('signup') === '1';
+    setMode(signupLink);
     $('modeBtn').onclick = () => setMode(!signUp);
     $('togglePw').onclick = () => {
       const show = $('loginPin').type === 'password';
