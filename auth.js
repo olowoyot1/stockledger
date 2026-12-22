@@ -81,7 +81,7 @@
     set('loginBtn', up ? 'login.submitUp' : 'login.submitIn');
     set('modeBtn', up ? 'login.haveAccount' : 'login.create');
     $('loginSub').dataset.i18n = up ? 'login.createSub' : 'login.welcomeSub'; $('loginSub').dataset.i18nVars = up ? 'login.createSub|price=1,500' : '';
-    $('loginSub').textContent = t(up ? 'login.createSub' : 'login.welcomeSub', { price: '1,500' });
+    $('loginSub').textContent = up ? 'FREE for the first 100 registered businesses. No payment required for launch members.' : t('login.welcomeSub');
     if (!up) $('loginSub').removeAttribute('data-i18n-vars');
     $('loginPin').dataset.i18nPlaceholder = up ? 'login.newPassword' : 'login.password';
     $('loginPin').placeholder = t(up ? 'login.newPassword' : 'login.password');
