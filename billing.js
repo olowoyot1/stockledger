@@ -8,7 +8,16 @@
     $('payNowBtn').dataset.bound = '1';
     const account = SL.account() || {};
     const eligible = account.role === 'owner';
+    const launchFree = account.launchFree === true;
     $('subscriptionPanel').classList.toggle('hidden', !eligible);
+    if (launchFree) {
+      $('subscriptionSummary').textContent = 'Launch offer active: this business has lifetime free StockLedger access as one of the first 100 registered businesses.';
+      $('subscriptionMonths').classList.add('hidden');
+      $('payNowBtn').classList.add('hidden');
+      return;
+    }
+    $('subscriptionMonths').classList.remove('hidden');
+    $('payNowBtn').classList.remove('hidden');
     $('payNowBtn').addEventListener('click', async () => {
       if (!SL.guard()) return;
       const months = Number($('subscriptionMonths').value || 1);
