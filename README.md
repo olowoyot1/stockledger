@@ -1,13 +1,13 @@
 # StockLedger — multi-tenant SaaS
 
-Sales, stock, credit-sales and debtor tracking. Each business signs up, gets an isolated workspace and a 14-day free trial. Works offline (installable PWA) and syncs to the cloud when online.
+Sales, stock, credit-sales and debtor tracking. Each business signs up and gets an isolated workspace. The first 100 registered businesses receive free lifetime access; later registrations receive a 14-day free trial. Works offline (installable PWA) and syncs to the cloud when online.
 
 **Languages:** English, Igbo, Yorùbá, Hausa and Naijá (Nigerian Pidgin). Pick one on the sign-in screen, in the top bar, or under Settings. The choice is remembered, survives logout, and defaults to the browser language when it is one of these.
 
 ## How it works
 - **Workspaces:** `dc_workspaces` holds one row per business (login, salted-scrypt password hash, plan, trial/paid dates). Its data lives in `delite_cravings_state`, keyed by workspace id. (Table and browser-storage names keep their original `dc_` / `delite_` prefixes so existing installs upgrade in place.)
 - **Auth:** sign-up / sign-in return a signed session token (30 days). The browser stores only the token, never the password; it is sent as `Authorization: Bearer …`. Changing a password invalidates all older tokens. Five failed sign-ins lock a login for 15 minutes (per-IP limits too; best effort on serverless).
-- **Plans:** `trial` → writes allowed for 14 days; `active` → allowed until `paid_until`; expired/`suspended` → read-only (the app shows a banner and disables editing; the API answers 402). Data stays viewable and exportable.
+- **Plans:** first 100 launch accounts are marked `launch_free` and remain active without a payment date; later accounts receive a 14-day `trial`; paid `active` accounts write until `paid_until`; expired/`suspended` → read-only (the app shows a banner and disables editing; the API answers 402). Data stays viewable and exportable.
 - **Roles:** `owner` (manages staff, can reset data), `staff` (record sales, change own password), `superadmin` (Companies tab, never expires).
 - **Sync:** merges are per-record and server-side. Deleted days/products are tombstoned so they cannot be resurrected by a stale device; concurrent saves are detected with optimistic locking and re-merged; "Reset App Data" is a real cloud-wide reset that other devices pick up.
 - **Nigerian market units:** each product can define a base stock unit and multiple selling units (for example paint bucket, derica, half derica, full/half bottle, bag, half/quarter bag, ike, half ike, drum and congo). Each selling unit stores its own conversion factor to that product's base unit. Conversions are trader-defined; no universal bucket/bag/ike size is assumed. Sales save the selected unit, quantity, conversion factor, currency and price snapshot, while stock is deducted in the base unit.
@@ -39,14 +39,15 @@ Sales, stock, credit-sales and debtor tracking. Each business signs up, gets an 
 - **Shared devices:** logging out, or signing in as a different business, clears local data.
 - **Full JSON backups:** owners can download a workspace backup containing products, daily reports, debtors, credit sales, payments and deletion markers. Restore merges records into the current workspace instead of wiping existing data, and refuses backups from a different reset generation.
 
-## Pricing
-**₦1,500 per user per month**, owner included (`PRICE_PER_USER` in `api/cloud.js`). Staff can sign in, record sales and change their own password but cannot manage users.
+## Launch offer and pricing
+**The first 100 registered businesses get free lifetime access.** The database allocates these places atomically during signup, so simultaneous registrations cannot exceed 100. Later businesses receive a 14-day free trial, then pay **₦1,500 per user per month**, owner included (`PRICE_PER_USER` in `api/cloud.js`). Staff can sign in, record sales and change their own password but cannot manage users.
 
 ## Setup
 1. Create a Supabase project and run all of `supabase.sql` in the SQL Editor (safe to re-run; upgrades older installs).
-2. In Vercel add environment variables (see `.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) and, recommended, `SESSION_SECRET` (32+ random characters). Redeploy.
-3. Open the site and use **Start free trial**.
-4. Optional — make yourself superadmin: `update public.dc_workspaces set role='superadmin' where username='you@example.com';`
+2. Run `supabase_launch_offer.sql` in the Supabase SQL Editor to enable the first-100 launch offer and atomic signup allocation.
+3. In Vercel add environment variables (see `.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) and, recommended, `SESSION_SECRET` (32+ random characters). Redeploy.
+4. Open the site and register. If one of the first 100 places remains, the account is automatically activated under the free launch offer; otherwise the standard 14-day trial applies.
+5. Optional — make yourself superadmin: `update public.dc_workspaces set role='superadmin' where username='you@example.com';`
 
 Rotating `SESSION_SECRET` signs everyone out. Pushing a new version of the app updates installed copies automatically (the service worker is network-first).
 
