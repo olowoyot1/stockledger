@@ -10,6 +10,7 @@ const MEM = 'dc_members';
 const AUDIT = 'dc_audit_logs';
 
 const PRICE_PER_USER = 1500; // NGN per user per month
+const LAUNCH_FREE_LIMIT = 100;
 const SESSION_TTL_MS = 30 * 86400000;
 const MAX_BODY_BYTES = 3_500_000;
 const MAX_STAFF = 50;
@@ -421,10 +422,11 @@ function access(ws, now = Date.now(), extra = {}) {
   else if (ws.plan === 'active') canWrite = !paidUntil || paidUntil > now;
   else if (ws.plan === 'trial') canWrite = trialEnds > now;
   const end = ws.plan === 'active' ? paidUntil : trialEnds;
+  const launchFree = ws.launch_free === true;
   const users = extra.users || 1;
   return {
     businessName: ws.business_name, businessType: ws.business_type || 'general-retail', brandColor: ws.brand_color || '#005841', brandLogoDataUrl: ws.brand_logo_data_url || '', username: extra.username || ws.username || '', plan: ws.plan, canWrite, role, users,
-    pricePerUser: PRICE_PER_USER, monthlyAmount: users * PRICE_PER_USER,
+    pricePerUser: PRICE_PER_USER, monthlyAmount: launchFree ? 0 : users * PRICE_PER_USER, launchFree,
     endsAt: end ? new Date(end).toISOString() : null,
     daysLeft: end ? Math.max(0, Math.ceil((end - now) / 86400000)) : null
   };
@@ -569,9 +571,10 @@ async function handler(req, res) {
       try {
         if (await usernameTaken(username)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already registered. Sign in instead.');
         const pin_hash = await hashPin(password);
-        const made = await sb(WS, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ username, business_name: businessName, business_type: businessType, pin_hash }) });
-        const ws = made[0];
-        return send(res, 200, { ok: true, workspaceId: ws.id, token: issueToken(ws, null, pin_hash), account: access(ws, Date.now(), { username }) });
+        const created = await sb('rpc/dc_create_workspace', { method: 'POST', body: JSON.stringify({ p_username: username, p_business_name: businessName, p_business_type: businessType, p_pin_hash: pin_hash }) });
+        const ws = created.workspace;
+        if (!ws) throw new Error('Workspace creation did not return an account.');
+        return send(res, 200, { ok: true, workspaceId: ws.id, token: issueToken(ws, null, pin_hash), account: access(ws, Date.now(), { username }), launchFree: created.launch_free === true, launchOfferRemaining: Number(created.remaining || 0) });
       } catch (e) {
         if (isDuplicate(e)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already registered. Sign in instead.');
         throw e;
@@ -620,6 +623,7 @@ async function handler(req, res) {
 
     if (action === 'initializePayment') {
       if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only a business owner can pay for this workspace.');
+      if (ws.launch_free === true) return fail(res, 403, 'LAUNCH_FREE', 'This workspace is covered by the StockLedger first-100 launch offer. No payment is required.');
       const secret = process.env.PAYSTACK_SECRET_KEY;
       if (!secret) return fail(res, 503, 'BILLING_NOT_CONFIGURED', 'Online payments are not configured yet.');
       const email = String(a.username || '').trim().toLowerCase();
