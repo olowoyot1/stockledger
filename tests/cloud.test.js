@@ -321,6 +321,20 @@ test('signup returns a token, never stores a plaintext password, rejects bad inp
   assert.equal(db.tables.dc_workspaces[3].business_type, 'transport-logistics');
 });
 
+test('launch voucher grants 36 months once per workspace and rejects repeat redemption', async () => {
+  const owner = (await signup()).body;
+  const first = await call({ action: 'redeemVoucher', code: 'stockledger-36m-100' }, owner.token);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.months, 36);
+  assert.equal(first.body.account.plan, 'active');
+  assert.ok(Date.parse(first.body.account.endsAt) > Date.now() + 35 * 28 * 86400000);
+  const again = await call({ action: 'redeemVoucher', code: 'STOCKLEDGER-36M-100' }, owner.token);
+  assert.equal(again.status, 400);
+  assert.equal(again.body.code, 'VOUCHER_ALREADY_REDEEMED');
+  const invalid = await call({ action: 'redeemVoucher', code: 'NOT-A-REAL-CODE' }, owner.token);
+  assert.equal(invalid.body.code, 'VOUCHER_INVALID');
+});
+
 test('workspace branding updates are validated and scoped to the signed-in owner', async () => {
   const owner = await signup();
   const saved = await call({ action: 'updateBranding', brandColor: '#A12b3C', brandLogoDataUrl: 'data:image/webp;base64,YWJj' }, owner.body.token);
