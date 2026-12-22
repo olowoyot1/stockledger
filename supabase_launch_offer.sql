@@ -10,9 +10,10 @@ create table if not exists public.dc_launch_offer (
 alter table public.dc_launch_offer enable row level security;
 revoke all on public.dc_launch_offer from public, anon, authenticated;
 
--- Existing registrations count toward the first 100.
+-- Start the offer when this migration is applied. Existing businesses are not charged
+-- against the 100 new launch places.
 insert into public.dc_launch_offer (id, claimed_count)
-select 1, count(*)::integer from public.dc_workspaces
+values (1, 0)
 on conflict (id) do nothing;
 
 create or replace function public.dc_create_workspace(
