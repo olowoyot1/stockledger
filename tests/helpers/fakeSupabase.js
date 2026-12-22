@@ -6,10 +6,24 @@ function makeFakeDb() {
   const tables = { dc_workspaces: [], dc_members: [], delite_cravings_state: [], dc_audit_logs: [], dc_rate_limits: [] };
   const unique = { dc_workspaces: ['username'], dc_members: ['username'], delite_cravings_state: ['id'], dc_audit_logs: [], dc_rate_limits: ['rate_key'] };
   let hook = null;
+  let launchClaimedCount = null;
   const fakeFetch = async (url, opts = {}) => {
     const u = new URL(url);
     const table = u.pathname.split('/').pop();
     const method = opts.method || 'GET';
+    if (u.pathname.endsWith('/rpc/dc_create_workspace') && method === 'POST') {
+      const args = JSON.parse(opts.body);
+      if (launchClaimedCount === null) launchClaimedCount = tables.dc_workspaces.length;
+      if (tables.dc_workspaces.some(r => r.username === args.p_username)) return respond(409, { code: '23505', message: 'duplicate key value violates unique constraint' });
+      const launchFree = launchClaimedCount < 100;
+      if (launchFree) launchClaimedCount++;
+      const row = { id: crypto.randomUUID(), username: args.p_username, business_name: args.p_business_name,
+        business_type: args.p_business_type, pin_hash: args.p_pin_hash, plan: launchFree ? 'active' : 'trial',
+        launch_free: launchFree, role: 'owner', created_at: new Date().toISOString(),
+        trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString(), paid_until: null };
+      tables.dc_workspaces.push(row);
+      return respond(200, { workspace: structuredClone(row), launch_free: launchFree, remaining: Math.max(0, 100 - launchClaimedCount) });
+    }
     if (u.pathname.endsWith('/rpc/dc_rate_limit') && method === 'POST') {
       const args = JSON.parse(opts.body), now = Date.now();
       let row = tables.dc_rate_limits.find(x => x.rate_key === args.p_key);
