@@ -10,7 +10,6 @@ const MEM = 'dc_members';
 const AUDIT = 'dc_audit_logs';
 
 const PRICE_PER_USER = 1500; // NGN per user per month
-const LAUNCH_FREE_LIMIT = 100;
 const SESSION_TTL_MS = 30 * 86400000;
 const MAX_BODY_BYTES = 3_500_000;
 const MAX_STAFF = 50;
@@ -422,11 +421,10 @@ function access(ws, now = Date.now(), extra = {}) {
   else if (ws.plan === 'active') canWrite = !paidUntil || paidUntil > now;
   else if (ws.plan === 'trial') canWrite = trialEnds > now;
   const end = ws.plan === 'active' ? paidUntil : trialEnds;
-  const launchFree = ws.launch_free === true;
   const users = extra.users || 1;
   return {
     businessName: ws.business_name, businessType: ws.business_type || 'general-retail', brandColor: ws.brand_color || '#005841', brandLogoDataUrl: ws.brand_logo_data_url || '', username: extra.username || ws.username || '', plan: ws.plan, canWrite, role, users,
-    pricePerUser: PRICE_PER_USER, monthlyAmount: launchFree ? 0 : users * PRICE_PER_USER, launchFree,
+    pricePerUser: PRICE_PER_USER, monthlyAmount: users * PRICE_PER_USER,
     endsAt: end ? new Date(end).toISOString() : null,
     daysLeft: end ? Math.max(0, Math.ceil((end - now) / 86400000)) : null
   };
@@ -571,10 +569,10 @@ async function handler(req, res) {
       try {
         if (await usernameTaken(username)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already registered. Sign in instead.');
         const pin_hash = await hashPin(password);
-        const created = await sb('rpc/dc_create_workspace', { method: 'POST', body: JSON.stringify({ p_username: username, p_business_name: businessName, p_business_type: businessType, p_pin_hash: pin_hash }) });
-        const ws = created.workspace;
+        const made = await sb(WS, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ username, business_name: businessName, business_type: businessType, pin_hash, plan: 'trial', trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString() }) });
+        const ws = made[0];
         if (!ws) throw new Error('Workspace creation did not return an account.');
-        return send(res, 200, { ok: true, workspaceId: ws.id, token: issueToken(ws, null, pin_hash), account: access(ws, Date.now(), { username }), launchFree: created.launch_free === true, launchOfferRemaining: Number(created.remaining || 0) });
+        return send(res, 200, { ok: true, workspaceId: ws.id, token: issueToken(ws, null, pin_hash), account: access(ws, Date.now(), { username }) });
       } catch (e) {
         if (isDuplicate(e)) return fail(res, 409, 'USERNAME_TAKEN', 'That login is already registered. Sign in instead.');
         throw e;
@@ -621,9 +619,21 @@ async function handler(req, res) {
       return send(res, 200, { ok: true, account: access(updated, Date.now(), { username: a.username }) });
     }
 
+    if (action === 'redeemVoucher') {
+      if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only the business owner can redeem a subscription voucher.');
+      const code = String(body.code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9-]{6,40}$/.test(code)) return fail(res, 400, 'VOUCHER_INVALID', 'Enter a valid voucher code.');
+      const redeemed = await sb('rpc/dc_redeem_subscription_voucher', { method: 'POST', body: JSON.stringify({ p_workspace_id: ws.id, p_code: code }) });
+      if (!redeemed || redeemed.ok !== true || !redeemed.workspace) {
+        const reason = redeemed?.reason || 'invalid';
+        const messages = { invalid: 'That voucher code is not valid.', expired: 'This voucher is no longer active.', exhausted: 'All 100 launch vouchers have been redeemed.', already_redeemed: 'This business has already redeemed a voucher.' };
+        return fail(res, 400, 'VOUCHER_' + reason.toUpperCase(), messages[reason] || 'Voucher could not be redeemed.');
+      }
+      return send(res, 200, { ok: true, account: access(redeemed.workspace, Date.now(), { username: a.username }), months: Number(redeemed.months || 36), redeemedCount: Number(redeemed.redeemed_count || 0) });
+    }
+
     if (action === 'initializePayment') {
       if (!isOwner || role === 'superadmin') return fail(res, 403, 'FORBIDDEN', 'Only a business owner can pay for this workspace.');
-      if (ws.launch_free === true) return fail(res, 403, 'LAUNCH_FREE', 'This workspace is covered by the StockLedger first-100 launch offer. No payment is required.');
       const secret = process.env.PAYSTACK_SECRET_KEY;
       if (!secret) return fail(res, 503, 'BILLING_NOT_CONFIGURED', 'Online payments are not configured yet.');
       const email = String(a.username || '').trim().toLowerCase();
