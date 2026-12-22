@@ -122,7 +122,7 @@
 
   function showAccount() {
     const c = account(), name = c.businessName || SLAuth.username();
-    $('userDisplay').textContent = name + (c.role === 'superadmin' ? ' · ' + t('acct.superadmin') : c.plan === 'trial' && c.canWrite ? ' · ' + t('acct.trialLeft', { n: c.daysLeft }) : c.canWrite === false ? ' · ' + t('acct.ended') : '');
+    $('userDisplay').textContent = name + (c.role === 'superadmin' ? ' · ' + t('acct.superadmin') : c.launchFree ? ' · Free launch account' : c.plan === 'trial' && c.canWrite ? ' · ' + t('acct.trialLeft', { n: c.daysLeft }) : c.canWrite === false ? ' · ' + t('acct.ended') : '');
     $('brandName').textContent = c.businessName || t('app.brand');
     const logo = document.querySelector('.brand-logo');
     if (logo) logo.src = c.brandLogoDataUrl || '/logo.png';
