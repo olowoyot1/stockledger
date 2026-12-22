@@ -268,12 +268,12 @@ test('access: trial, active, expired, suspended and superadmin', () => {
   assert.equal(I.access({ plan: 'trial', trial_ends_at: iso(-day) }, now, { role: 'superadmin' }).canWrite, true);
 });
 
-test('launch-free accounts can write indefinitely and do not incur monthly charges', () => {
-  const ws = { plan: 'active', launch_free: true, paid_until: null };
-  const account = I.access(ws, Date.now(), { users: 4 });
+test('voucher subscription access expires after its paid-through date', () => {
+  const ws = { plan: 'active', paid_until: new Date(Date.now() + 36 * 30 * 86400000).toISOString() };
+  const account = I.access(ws, Date.now(), { users: 2 });
   assert.equal(account.canWrite, true);
-  assert.equal(account.launchFree, true);
-  assert.equal(account.monthlyAmount, 0);
+  assert.equal(account.monthlyAmount, 3000);
+  assert.ok(account.endsAt);
 });
 
 test('pricing is 1,500 NGN per user per month', () => {
@@ -296,11 +296,9 @@ test('signup returns a token, never stores a plaintext password, rejects bad inp
   const r = await signup();
   assert.equal(r.status, 200);
   assert.ok(r.body.token && r.body.workspaceId);
-  assert.equal(r.body.account.plan, 'active');
-  assert.equal(r.body.account.launchFree, true);
-  assert.equal(r.body.account.monthlyAmount, 0);
-  assert.equal(r.body.launchFree, true);
-  assert.equal(r.body.launchOfferRemaining, 99);
+  assert.equal(r.body.account.plan, 'trial');
+  assert.equal(r.body.account.launchFree, undefined);
+  assert.equal(r.body.account.monthlyAmount, 1500);
   assert.equal(r.body.account.businessType, 'general-retail');
   assert.equal(r.body.account.brandColor, '#005841');
   assert.equal(r.body.account.brandLogoDataUrl, '');
