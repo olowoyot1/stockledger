@@ -15,7 +15,6 @@
     if (voucherBtn && !voucherBtn.dataset.bound) {
       voucherBtn.dataset.bound = '1';
       voucherBtn.addEventListener('click', async () => {
-        if (!SL.guard()) return;
         const code = String(voucherInput.value || '').trim().toUpperCase();
         const msg = $('subscriptionMessage');
         if (!code) { msg.textContent = 'Enter your voucher code first.'; return; }
