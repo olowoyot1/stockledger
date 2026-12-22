@@ -6,7 +6,8 @@ function makeFakeDb() {
   const tables = { dc_workspaces: [], dc_members: [], delite_cravings_state: [], dc_audit_logs: [], dc_rate_limits: [] };
   const unique = { dc_workspaces: ['username'], dc_members: ['username'], delite_cravings_state: ['id'], dc_audit_logs: [], dc_rate_limits: ['rate_key'] };
   let hook = null;
-  let launchClaimedCount = null;
+  let launchVoucherCount = 0;
+  const voucherRedemptions = [];
   const fakeFetch = async (url, opts = {}) => {
     const u = new URL(url);
     const table = u.pathname.split('/').pop();
@@ -39,6 +40,20 @@ function makeFakeDb() {
       }
       const count = row && now - row.window_started_at < args.p_window_seconds * 1000 ? row.hits : 0;
       return { ok: true, status: 200, text: async () => String(count) };
+    }
+    if (u.pathname.endsWith('/rpc/dc_redeem_subscription_voucher') && method === 'POST') {
+      const args = JSON.parse(opts.body);
+      const response = (body, status = 200) => ({ ok: status < 300, status, text: async () => JSON.stringify(body) });
+      if (args.p_code !== 'STOCKLEDGER-36M-100') return response({ ok: false, reason: 'invalid' });
+      if (voucherRedemptions.includes(args.p_workspace_id)) return response({ ok: false, reason: 'already_redeemed' });
+      if (launchVoucherCount >= 100) return response({ ok: false, reason: 'exhausted' });
+      const ws = tables.dc_workspaces.find(x => x.id === args.p_workspace_id);
+      if (!ws) return response({ ok: false, reason: 'invalid' });
+      const base = Math.max(Date.now(), Date.parse(ws.paid_until || '') || 0);
+      const until = new Date(base); until.setUTCMonth(until.getUTCMonth() + 36);
+      ws.plan = 'active'; ws.paid_until = until.toISOString(); ws.launch_free = false;
+      voucherRedemptions.push(ws.id); launchVoucherCount++;
+      return response({ ok: true, workspace: structuredClone(ws), months: 36, redeemed_count: launchVoucherCount });
     }
     const rows = tables[table];
     const filters = [...u.searchParams.entries()].filter(([k]) => !['select', 'order'].includes(k));
