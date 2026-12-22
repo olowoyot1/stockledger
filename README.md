@@ -1,6 +1,6 @@
 # StockLedger — multi-tenant SaaS
 
-Sales, stock, credit-sales and debtor tracking. Each business signs up and gets an isolated workspace. The first 100 registered businesses receive free lifetime access; later registrations receive a 14-day free trial. Works offline (installable PWA) and syncs to the cloud when online.
+Sales, stock, credit-sales and debtor tracking. Each business signs up and gets an isolated workspace with a 14-day free trial. The first 100 businesses to redeem the launch voucher receive 36 months of access. Works offline (installable PWA) and syncs to the cloud when online.
 
 **Languages:** English, Igbo, Yorùbá, Hausa and Naijá (Nigerian Pidgin). Pick one on the sign-in screen, in the top bar, or under Settings. The choice is remembered, survives logout, and defaults to the browser language when it is one of these.
 
@@ -40,13 +40,13 @@ Sales, stock, credit-sales and debtor tracking. Each business signs up and gets 
 - **Full JSON backups:** owners can download a workspace backup containing products, daily reports, debtors, credit sales, payments and deletion markers. Restore merges records into the current workspace instead of wiping existing data, and refuses backups from a different reset generation.
 
 ## Launch offer and pricing
-**The first 100 registered businesses get free lifetime access.** The database allocates these places atomically during signup, so simultaneous registrations cannot exceed 100. Later businesses receive a 14-day free trial, then pay **₦1,500 per user per month**, owner included (`PRICE_PER_USER` in `api/cloud.js`). Staff can sign in, record sales and change their own password but cannot manage users.
+**Launch voucher:** `STOCKLEDGER-36M-100` grants 36 months of access to the first 100 businesses that redeem it. Each business can redeem only once. Other businesses receive a 14-day free trial, then pay **₦1,500 per user per month**, owner included (`PRICE_PER_USER` in `api/cloud.js`). Staff can sign in, record sales and change their own password but cannot manage users.
 
 ## Setup
 1. Create a Supabase project and run all of `supabase.sql` in the SQL Editor (safe to re-run; upgrades older installs).
-2. Run `supabase_launch_offer.sql` in the Supabase SQL Editor to enable the first-100 launch offer and atomic signup allocation.
+2. Run `supabase_launch_offer.sql` in the Supabase SQL Editor to create and activate the 36-month voucher with a 100-redemption cap.
 3. In Vercel add environment variables (see `.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) and, recommended, `SESSION_SECRET` (32+ random characters). Redeploy.
-4. Open the site and register. If one of the first 100 places remains, the account is automatically activated under the free launch offer; otherwise the standard 14-day trial applies.
+4. Open the site and register. All accounts start with a 14-day trial. The first 100 businesses can redeem `STOCKLEDGER-36M-100` in Settings to activate 36 months of access.
 5. Optional — make yourself superadmin: `update public.dc_workspaces set role='superadmin' where username='you@example.com';`
 
 Rotating `SESSION_SECRET` signs everyone out. Pushing a new version of the app updates installed copies automatically (the service worker is network-first).
